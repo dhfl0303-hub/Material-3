@@ -28,8 +28,8 @@ body{background:var(--bg);color:var(--text);font-family:'Pretendard',-apple-syst
 .dot-yellow{background:var(--gold);box-shadow:0 0 6px var(--gold);animation:pulse 1s infinite}
 .dot-red{background:var(--red);box-shadow:0 0 6px var(--red)}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
-.tabs{display:flex;gap:3px;margin-bottom:14px;background:var(--card);border-radius:10px;padding:3px;border:1px solid var(--border)}
-.tab{flex:1;padding:9px 0;text-align:center;border:none;border-radius:8px;cursor:pointer;font-weight:600;font-size:12px;transition:all .2s;background:transparent;color:var(--textDim)}
+.tabs{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;margin-bottom:14px;background:var(--card);border-radius:10px;padding:3px;border:1px solid var(--border)}
+.tabs>.tab{grid-column:span 3;min-width:0}.tabs>.tab:nth-child(n+5){grid-column:span 4}.tab{padding:9px 0;text-align:center;border:none;border-radius:8px;cursor:pointer;font-weight:600;font-size:12px;transition:all .2s;background:transparent;color:var(--textDim)}
 .tab.active{background:var(--gold);color:var(--bg)}
 .sub-tabs{display:flex;gap:3px;margin-bottom:10px;overflow-x:auto}
 .sub-tab{flex:1;padding:6px 10px;border:none;border-radius:7px;cursor:pointer;font-weight:700;font-size:11px;transition:all .2s;background:var(--border);color:var(--text);white-space:nowrap}
@@ -114,7 +114,7 @@ p{margin-bottom:6px;line-height:1.6}
   .grid2{grid-template-columns:1fr 1fr}
   .stat-val{font-size:17px}
   .ball{width:28px;height:28px;font-size:11px}
-  .tabs{overflow-x:auto}
+  .tabs>.tab{white-space:normal;overflow-wrap:anywhere}
   .tab{font-size:11px;white-space:nowrap;padding:8px 4px}
   .num-btn{width:24px;height:24px;font-size:10px}
 }
@@ -152,6 +152,7 @@ p{margin-bottom:6px;line-height:1.6}
 .gen-rule{display:inline-flex;align-items:center;gap:4px;margin:3px 9px 3px 0;font-size:12px}.gen-rule button{cursor:pointer;color:#ffabab;background:var(--bg);border:1px solid #ac595d;border-radius:5px;padding:3px 7px}.gen-rule button[aria-pressed="true"]{background:#24573e;color:white;border-color:#71c894}
 #signalHeatmap button{cursor:pointer;border:0;padding:0}#signalHeatmap button[aria-pressed="true"]{outline:2px solid white;outline-offset:1px;z-index:1}
 .ex-align{text-align:center;vertical-align:middle;width:5.6em;font-variant-numeric:tabular-nums}
+.line-boards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;text-align:center}.line-boards figcaption{font-weight:700;margin:8px}
 </style>
 </head>
 <body>
@@ -179,9 +180,10 @@ p{margin-bottom:6px;line-height:1.6}
   <button class="tab active" onclick="switchTab('stats')">📊 통계</button>
   <button class="tab" onclick="switchTab('generate')">🎲 생성</button>
   <button class="tab" onclick="switchTab('history')">📋 당첨히스토리</button>
-  <button class="tab" onclick="switchTab('analyze')">제외수 분석</button>
-  <button class="tab" onclick="switchTab('rates')">제외수 적중률</button>
   <button class="tab" onclick="switchTab('indicator')">📉 보조지표</button>
+  <button class="tab" onclick="switchTab('analyze')">제외수 분석</button>
+  <button class="tab" onclick="switchTab('lines')">점멸선 분석</button>
+  <button class="tab" onclick="switchTab('rates')">제외수 적중률</button>
 </div>
 
 <!-- ═══════════ 탭1: 통계분석 ═══════════ -->
@@ -322,6 +324,7 @@ p{margin-bottom:6px;line-height:1.6}
 
 </div>
 
+<div id="tab-lines" class="hidden"><div class="card" id="lineAnalysisBody"></div></div>
 <div id="tab-rates" class="hidden"><div class="card" id="ratesBasis"></div></div>
 <div id="tab-analyze" class="hidden"><div class="card" id="exclusionBasis"></div></div>
 
@@ -9029,10 +9032,11 @@ function updateStatusBar(){
 /* ===== 탭 전환 ===== */
 let curTab='stats', curSub='freq', curIndSub='bb';
 function switchTab(id){
-  const tabs = ['stats','generate','history','analyze','rates','indicator'];
+  const tabs = ['stats','generate','history','indicator','analyze','lines','rates'];
   document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active', tabs[i]===id));
   tabs.forEach(t=>document.getElementById('tab-'+t).classList.toggle('hidden', t!==id));
   curTab=id;
+  if(id==='lines') renderLineAnalysisTab();
   if(id==='analyze'||id==='rates') renderExclusionBasis(id==='rates');
   if(id==='generate'){updateGenerationPeriod();renderGenerationExclusions();}
   if(id==='stats') renderStatsTab();
@@ -9219,14 +9223,14 @@ const stratNames={balanced:'균형 분포',antiPop:'인기번호 회피',poisson
 // Once three matches are fixed, all completions using smaller numbers are consecutive.
 const totalPossibleDraws = 8145060;
 const rankCounts = Array.from({length:46},(_,n)=>Array.from({length:7},(_,k)=>Math.round(comb(n,k))));
-function portfolioHits(tickets){
+function portfolioHits(tickets,size){
   if(!tickets.length) return 0;
-  const seen = new Uint8Array(totalPossibleDraws);
+  const seen = new Uint8Array(rankCounts[size][6]);
   let hits=0;
   for(const numbers of tickets){
-    const member=new Uint8Array(46), available=new Uint8Array(46);
+    const member=new Uint8Array(size+1), available=new Uint8Array(size+1);
     numbers.forEach(n=>member[n]=1);
-    for(let n=1;n<=45;n++) available[n]=available[n-1]+member[n];
+    for(let n=1;n<=size;n++) available[n]=available[n-1]+member[n];
     function visit(high,left,matched,rank){
       if(matched>=3){
         const end=rank+rankCounts[high][left];
@@ -9239,13 +9243,19 @@ function portfolioHits(tickets){
         visit(n-1,left-1,matched+member[n],rank+rankCounts[n-1][left]);
       }
     }
-    visit(45,6,0,0);
+    visit(size,6,0,0);
   }
   return hits;
 }
-function oddsText(hits,count){
-  return count+'게임 · 한 줄 이상 5등 이상: '+(hits/totalPossibleDraws*100).toFixed(3)+'% · 1등: '+count+' / 8,145,060';
-}const generationAllowed=new Set();
+function generationOdds(tickets,pool){
+  const ranks=new Map(pool.map((n,i)=>[n,i+1]));
+  const unique=[...new Map(tickets.map(t=>[t.slice().sort((a,b)=>a-b).join(','),t])).values()];
+  const total=rankCounts[pool.length][6];
+  const hits=portfolioHits(unique.map(t=>t.map(n=>ranks.get(n))),pool.length);
+  const basis=pool.length<45?'<span title="본번호 6개가 모두 남은 번호에 있을 때">조건부</span> · ':'';
+  return basis+'한 줄 이상 5등 이상 확률 '+(100*hits/total).toFixed(3)+'% · 1등 '+unique.length+'/'+total.toLocaleString('en-US');
+}
+const generationAllowed=new Set();
 let generationExclusionKey='';
 function generationExcluded(round,records){
   const rules=omrExclusionRules(round,records);
@@ -9300,8 +9310,8 @@ function generateNumbers(){
   document.getElementById('genResults').classList.remove('hidden');
   document.getElementById('genResultTitle').textContent='🎯 생성 결과 ('+stratNames[selStrat]+') · '+generationPeriodLabel()+' · 대상 '+generationSnapshot.targetRound+'회';
   document.getElementById('genResultBody').innerHTML=results.map((r,i)=>'<div class="result-row"><div class="flex-center gap4"><span style="font-size:10px;color:var(--textDim);width:20px">#'+(i+1)+'</span>'+r.nums.map(n=>renderBall(n)).join('')+'</div><div class="result-meta"><span>합:'+r.sum+'</span><span>홀짝:'+r.oe+'</span><span>균형:'+r.score+'</span></div></div>').join('');
-  const hits=portfolioHits(results.map(r=>r.nums));
-  document.getElementById('genResultBody').insertAdjacentHTML('afterbegin','<div class="info-box info-green">'+oddsText(hits,results.length)+'</div>');
+  const odds=generationOdds(results.map(r=>r.nums),pool);
+  document.getElementById('genResultBody').insertAdjacentHTML('afterbegin','<div class="info-box info-green">'+odds+'</div>');
 }
 
 /* ===== 적중 확률 계산기 (초기하분포) ===== */
@@ -9352,6 +9362,54 @@ function saturdayForDraw(round){
   const date=new Date(Date.UTC(2026,10,21+7*(round-1251)));
   return date.toISOString().slice(0,10)+' (토)';
 }
+function markedDrawLines(draw){
+  return omrLines(draw.bonus?[...draw.nums,Number(draw.bonus)]:draw.nums);
+}
+function pastLineAnalysis(round,records){
+  const current=records.get(round),prev=records.get(round-1);
+  if(!current?.bonus||!prev?.bonus)return '<p class="text-dim">직전 회차 비교 자료 부족</p>';
+  const prior=markedDrawLines(prev);
+  const rows=markedDrawLines(current).map((lines,a)=>{
+    const groups=[[],[],[]];
+    lines.forEach((empty,i)=>{
+      if(empty)groups[prior[a][i]?0:1].push(i+1);
+      else if(prior[a][i])groups[2].push(i+1);
+    });
+    return '<tr><th>'+['가로','세로'][a]+'</th>'+groups.map(g=>'<td>'+(g.length?g.join('·')+'번 줄':'—')+'</td>').join('')+'</tr>';
+  });
+  return '<table class="mt8"><caption>직전 '+(round-1)+'회 대비 점멸선</caption><thead><tr><th>방향</th><th>연속 점멸</th><th>새로 점멸</th><th>점멸 해제</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>';
+}
+function lineFrequencyBoard(axis,counts,total){
+  const direction=axis?'세로':'가로';
+  const x=c=>26+c*36,y=r=>40+r*36;
+  const text=(cx,cy,label,color,size)=>'<text x="'+cx+'" y="'+cy+'" text-anchor="middle" dominant-baseline="central" fill="'+color+'" font-size="'+size+'">'+label+'</text>';
+  let art='';
+  counts.forEach((hits,i)=>{
+    const horizontal=!axis, length=horizontal?(i===6?3:7):(i<3?7:6);
+    const endX=horizontal?x(length-1)+13:x(i),endY=horizontal?y(i):y(length-1)+13;
+    const label=Math.round(100*hits/total)+'%';
+    art+='<g><title>'+direction+' '+(i+1)+'번 줄 · '+hits+'/'+total+'회</title><line x1="'+(horizontal?x(0)-13:x(i))+'" y1="'+(horizontal?y(i):y(0)-13)+'" x2="'+endX+'" y2="'+endY+'" stroke="#8dd8ff" stroke-width="2"/>'+text(horizontal?282:x(i),horizontal?y(i):12,label,'#8dd8ff',14)+'</g>';
+  });
+  for(let n=1;n<=45;n++){
+    const cx=x((n-1)%7),cy=y(Math.floor((n-1)/7));
+    art+='<circle cx="'+cx+'" cy="'+cy+'" r="10" fill="#111c30"/>'+text(cx,cy,n,'#e6edf7',11);
+  }
+  return '<figure style="margin:0;min-width:0"><figcaption>'+direction+'줄 점멸률</figcaption><svg role="img" aria-label="'+direction+' 1~7번 줄 점멸률 '+counts.map(h=>Math.round(h*100/total)+'%').join(', ')+'" viewBox="0 0 '+(axis?272:310)+' 278" style="width:100%;max-width:350px">'+art+'</svg></figure>';
+}
+function renderLineAnalysisTab(){
+  const box=document.getElementById('lineAnalysisBody'),records=exclusionRecords();
+  if(!records.size){box.textContent='분석할 회차 자료가 없습니다.';return;}
+  const latest=Math.max(...records.keys()),first=Math.max(1,latest-9);
+  const counts=[Array(7).fill(0),Array(7).fill(0)];
+  let total=0;
+  for(let round=first;round<=latest;round++){
+    const draw=records.get(round);
+    if(!draw?.bonus)continue;
+    total++;
+    markedDrawLines(draw).forEach((lines,a)=>lines.forEach((empty,i)=>{if(empty)counts[a][i]++;}));
+  }
+  box.innerHTML='<div class="card-title">최근 10회 점멸률</div><p class="text-dim">'+first+'~'+latest+'회 · 집계 '+total+'회</p>'+(total?'<div class="line-boards">'+counts.map((c,a)=>lineFrequencyBoard(a,c,total)).join('')+'</div>':'집계 가능한 회차가 없습니다.');
+}
 function nextExclusionOMR(records){
   if(!records.size) return '';
   const round=Math.max(...records.keys())+1;
@@ -9364,8 +9422,7 @@ function nextExclusionOMR(records){
   return '<div class="card"><div class="flex-between flex-wrap gap8 mb6"><span class="fw700 text-gold">'+round+'회 · 다음 회차 OMR 마킹 패턴</span><span class="text-dim" style="font-size:11px">'+saturdayForDraw(round)+'</span></div><p class="text-center">제외수 후보 · '+(candidates.join(', ')||'없음')+'</p><div class="omr-grid">'+cells.join('')+'</div></div>';
 }
 function historyOMRLines(draw){
-  const nums=draw.bonus ? [...draw.nums, Number(draw.bonus)] : draw.nums;
-  return omrLines(nums).map((lines,axis)=>lines.map((empty,i)=>{
+  return markedDrawLines(draw).map((lines,axis)=>lines.map((empty,i)=>{
     if(!empty) return '';
     const track=i+1;
     const area=axis===0?track+' / 1 / span 1 / '+(track===7?4:8):'1 / '+track+' / '+(track<=3?8:7)+' / span 1';
