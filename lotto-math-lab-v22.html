@@ -150,6 +150,8 @@ p{margin-bottom:6px;line-height:1.6}
 .wealth-fields label{display:grid;gap:4px;min-width:0}.wealth-fields input,.wealth-fields select{min-width:0;width:100%;box-sizing:border-box}#wealthReading{white-space:pre-line;line-height:1.7}#wealthReading:empty{display:none}
 .wealth-time{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:4px;margin-top:4px}
 .gen-rule{display:inline-flex;align-items:center;gap:4px;margin:3px 9px 3px 0;font-size:12px}.gen-rule button{cursor:pointer;color:#ffabab;background:var(--bg);border:1px solid #ac595d;border-radius:5px;padding:3px 7px}.gen-rule button[aria-pressed="true"]{background:#24573e;color:white;border-color:#71c894}
+#signalHeatmap button{cursor:pointer;border:0;padding:0}#signalHeatmap button[aria-pressed="true"]{outline:2px solid white;outline-offset:1px;z-index:1}
+.ex-align{text-align:center;vertical-align:middle;width:5.6em;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -178,7 +180,7 @@ p{margin-bottom:6px;line-height:1.6}
   <button class="tab" onclick="switchTab('generate')">🎲 생성</button>
   <button class="tab" onclick="switchTab('history')">📋 당첨히스토리</button>
   <button class="tab" onclick="switchTab('analyze')">제외수 분석</button>
-  <button class="tab" onclick="switchTab('rates')">조건별 최근 적중률</button>
+  <button class="tab" onclick="switchTab('rates')">제외수 적중률</button>
   <button class="tab" onclick="switchTab('indicator')">📉 보조지표</button>
 </div>
 
@@ -195,7 +197,7 @@ p{margin-bottom:6px;line-height:1.6}
       <div class="flex-center gap12 mt8" style="justify-content:center;font-size:10px;color:var(--textDim)"><span><span class="text-red">●</span> 기대값 초과</span><span><span class="text-cyan">●</span> 기대값 미만</span><span class="text-gold">--- 기대값 (<span id="expectedVal"></span>회)</span></div>
     </div>
     <details class="card"><summary class="card-title">🔥 핫/콜드 번호</summary><div class="grid2"><div><div class="text-red fw700 mb6" style="font-size:11px">HOT (다빈출)</div><div id="hotNums"></div></div><div><div class="text-cyan fw700 mb6" style="font-size:11px">COLD (저빈출)</div><div id="coldNums"></div></div></div></details>
-    <details class="card"><summary class="card-title">🪙 나의 재물운</summary>
+    <section class="card"><div class="card-title">🪙 나의 재물운</div>
       <form id="wealthForm" autocomplete="off">
         <div class="grid2 mb8 wealth-fields">
           <label>이름<input name="person" maxlength="50" required pattern=".*\S.*"></label>
@@ -206,7 +208,7 @@ p{margin-bottom:6px;line-height:1.6}
         <button class="btn btn-primary" type="submit">오늘의 재물운 보기</button>
         <p id="wealthReading" class="mt8" aria-live="polite"></p>
       </form>
-    </details>
+    </section>
   </div>
   <div id="sub-zone" class="hidden">
     <div class="card"><div class="card-title">📐 구간별 출현 비율 vs 기대 비율</div>
@@ -284,33 +286,15 @@ p{margin-bottom:6px;line-height:1.6}
     <div class="flex-between mb8"><div class="text-dim" style="font-size:10px">이번 분석 기준 추천 번호</div><div id="topBalls"></div></div>
     <div class="heatmap" id="signalHeatmap"></div>
   </div>
-  <div class="card">
-    <div class="card-title">🧭 점수 구조</div>
-    <div id="weightSliders"></div>
-    <button class="btn btn-primary btn-sm mt8" onclick="recalcSignal()">🔄 재계산</button>
-  </div>
   <div class="sub-tabs">
-    <button class="sub-tab active" onclick="switchIndSub('rsi')">RSI</button>
-    <button class="sub-tab" onclick="switchIndSub('bb')">볼린저</button>
+    <button class="sub-tab active" onclick="switchIndSub('bb')">볼린저</button>
     <button class="sub-tab" onclick="switchIndSub('macd')">MACD</button>
     <button class="sub-tab" onclick="switchIndSub('super')">슈퍼트렌드</button>
-    <button class="sub-tab" onclick="switchIndSub('mom')">모멘텀</button>
-    <button class="sub-tab" onclick="switchIndSub('range')">번호대</button>
   </div>
 
-  <div id="ind-rsi">
-    <div class="card"><div class="card-title">📊 출현 모멘텀 RSI</div>
-      
-      <div class="mb8"><span style="font-size:11px;font-weight:600;display:block;margin-bottom:6px">RSI 기간: </span><select id="rsiPeriod" onchange="renderRSI()"><option value="14">14회</option><option value="20" selected>20회</option><option value="30">30회</option></select></div>
-      <div class="chart-wrapper" style="height:220px"><canvas id="rsiChart"></canvas></div>
-      <div class="grid2 mt8"><div class="card" style="margin:0;padding:10px"><div class="text-red fw700 mb6" style="font-size:11px">🔴 과열 (RSI > 70)</div><div id="rsiHot" style="font-size:11px"></div></div><div class="card" style="margin:0;padding:10px"><div class="text-cyan fw700 mb6" style="font-size:11px">🔵 침체 (RSI < 30)</div><div id="rsiCold" style="font-size:11px"></div></div></div>
-    </div>
-  </div>
-
-  <div id="ind-bb" class="hidden">
+  <div id="ind-bb">
     <div class="card"><div class="card-title">📉 볼린저밴드</div>
       
-      <div class="mb8"><span style="font-size:11px;font-weight:600;display:block;margin-bottom:6px">번호 선택 (1~45): </span><div id="bbNumSelector" class="num-selector"></div></div>
       <div class="chart-wrapper" style="height:200px"><canvas id="bbChart"></canvas></div>
       <div class="grid2 mt8"><div class="card" style="margin:0;padding:10px"><div class="text-red fw700 mb6" style="font-size:11px">⬆ 상단 돌파 (과다출현)</div><div id="bbUpper" style="font-size:11px"></div></div><div class="card" style="margin:0;padding:10px"><div class="text-cyan fw700 mb6" style="font-size:11px">⬇ 하단 이탈 (과소출현)</div><div id="bbLower" style="font-size:11px"></div></div></div>
     </div>
@@ -319,7 +303,6 @@ p{margin-bottom:6px;line-height:1.6}
   <div id="ind-macd" class="hidden">
     <div class="card"><div class="card-title">📊 MACD</div>
       
-      <div class="mb8"><span style="font-size:11px;font-weight:600;display:block;margin-bottom:6px">번호 선택 (1~45): </span><div id="macdNumSelector" class="num-selector"></div></div>
       <div class="chart-wrapper" style="height:220px"><canvas id="macdChart"></canvas></div>
     </div>
   </div>
@@ -328,7 +311,6 @@ p{margin-bottom:6px;line-height:1.6}
     <div class="card">
       <div class="card-title">⚡ 슈퍼트렌드 (Supertrend)</div>
       
-      <div class="mb8"><span style="font-size:11px;font-weight:600;display:block;margin-bottom:6px">번호 선택 (1~45): </span><div id="superNumSelector" class="num-selector"></div></div>
       <div class="chart-wrapper" style="height:200px"><canvas id="superChart"></canvas></div>
       <div class="grid2 mt8">
         <div class="card" style="margin:0;padding:10px"><div class="text-green fw700 mb6" style="font-size:11px">🟢 상승 우세군 (주목)</div><div id="superBuyList" style="font-size:11px;line-height:1.5"></div></div>
@@ -337,24 +319,7 @@ p{margin-bottom:6px;line-height:1.6}
     </div>
   </div>
 
-  <div id="ind-mom" class="hidden">
-    <div class="card"><div class="card-title">🎯 구간 모멘텀 오실레이터</div>
-      
-      <div class="chart-wrapper" style="height:280px"><canvas id="momChart"></canvas></div>
-      <table class="mt8"><thead><tr><th>구간</th><th class="text-right">최근10회</th><th class="text-right">이전10회</th><th class="text-right">변화율</th></tr></thead><tbody id="momBody"></tbody></table>
-    </div>
-  </div>
 
-  <div id="ind-range" class="hidden">
-    <div class="card">
-      <div class="card-title">📊 번호대별 출현 추세 (최근 20회)</div>
-      
-      <div class="chart-wrapper" style="height:250px"><canvas id="rangeChart"></canvas></div>
-      <div class="grid3 mt8" id="rangeStats"></div>
-    </div>
-  </div>
-
-  
 </div>
 
 <div id="tab-rates" class="hidden"><div class="card" id="ratesBasis"></div></div>
@@ -8971,7 +8936,7 @@ let db = null;
 let DRAWS = [];
 const DATA_SOURCE_INFO={jsonCount:0,jsonLast:null,firestoreCount:0,firestoreLast:null,cacheUsed:false,fallbackUsed:false};
 const N = 45, PICK = 6, COMBOS = 8145060;
-let indSelected = { bb: 1, macd: 1, super: 1 };
+let selectedIndicatorNumber=1;
 
 async function initApp(){
   const FS_TIMEOUT=3000;
@@ -9016,7 +8981,7 @@ async function initApp(){
   updateStatusBar();
   renderStatsTab();
   renderStrategies();
-  initIndicatorSelects();
+
   ensureProfileOptions();
 }
 
@@ -9062,7 +9027,7 @@ function updateStatusBar(){
 }
 
 /* ===== 탭 전환 ===== */
-let curTab='stats', curSub='freq', curIndSub='rsi';
+let curTab='stats', curSub='freq', curIndSub='bb';
 function switchTab(id){
   const tabs = ['stats','generate','history','analyze','rates','indicator'];
   document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active', tabs[i]===id));
@@ -9082,7 +9047,7 @@ function switchSubTab(id){
 }
 
 function switchIndSub(id){
-  const subTabs = ['rsi','bb','macd','super','mom','range'];
+  const subTabs = ['bb','macd','super'];
   document.querySelectorAll('#tab-indicator .sub-tab').forEach((t,i)=>t.classList.toggle('active', subTabs[i]===id));
   subTabs.forEach(s=>document.getElementById('ind-'+s).classList.toggle('hidden',s!==id));
   curIndSub=id; renderIndicatorSub();
@@ -9514,27 +9479,6 @@ function renderManualList(){
 const WEIGHTS = {rsi:25, bb:20, macd:20, super:20, mom:15};
 const WEIGHT_NAMES = {rsi:'RSI 상대강도',bb:'볼린저밴드',macd:'MACD',super:'슈퍼트렌드',mom:'구간 모멘텀'};
 
-function initIndicatorSelects(){
-  document.getElementById('weightSliders').innerHTML='<div class="grid2"><div class="stat"><div class="stat-val text-green">55%</div><div class="stat-label">추세 점수<br>최근 10·20회 출현 강도</div></div><div class="stat"><div class="stat-val text-cyan">45%</div><div class="stat-label">반등 점수<br>현재 미출현 갭 중심</div></div></div>';
-  ['bb','macd','super'].forEach(ind=>{
-    const container=document.getElementById(ind+'NumSelector');
-    if(!container)return;
-    container.innerHTML='';
-    for(let i=1;i<=N;i++){
-      const btn=document.createElement('div');
-      btn.className='num-btn'+(i===indSelected[ind]?' active':'');
-      btn.textContent=i;
-      btn.onclick=()=>{
-        indSelected[ind]=i;
-        Array.from(container.children).forEach(c=>c.classList.remove('active'));
-        btn.classList.add('active');
-        if(ind==='bb')renderBB();else if(ind==='macd')renderMACD();else if(ind==='super')renderSupertrend();
-      };
-      container.appendChild(btn);
-    }
-  });
-}
-
 function getNumTimeSeries(num,windowSize){
   const draws=getDrawNums(),series=[];
   for(let i=windowSize-1;i<draws.length;i++){let count=0;for(let j=i-windowSize+1;j<=i;j++){if(draws[j].includes(num))count++}series.push(count/windowSize)}
@@ -9589,7 +9533,7 @@ function renderRSI(){
   document.getElementById('rsiCold').innerHTML=rsiData.filter(d=>d.rsi<30).sort((a,b)=>a.rsi-b.rsi).map(d=>'<div class="flex-between" style="padding:2px 0">'+renderBall(d.num,true)+'<span class="text-cyan">'+d.rsi+'</span></div>').join('')||'<span class="text-dim">없음</span>';
 }
 function renderBB(){
-  const num=indSelected.bb;const draws=getDrawNums();const windowSize=20;if(draws.length<windowSize)return;
+  const num=selectedIndicatorNumber;const draws=getDrawNums();const windowSize=20;if(draws.length<windowSize)return;
   const series=getNumTimeSeries(num,windowSize);const ma=[],upper=[],lower=[];const bandWindow=20;
   for(let i=bandWindow-1;i<series.length;i++){const slice=series.slice(i-bandWindow+1,i+1);const m=mean(slice),s=stddev(slice);ma.push(m);upper.push(m+2*s);lower.push(m-2*s)}
   const timeline=indTimeAxis(ma.length),labels=timeline.labels;const actual=series.slice(series.length-ma.length);
@@ -9603,7 +9547,7 @@ function renderBB(){
   document.getElementById('bbLower').innerHTML=loList.length?loList.map(n=>renderBall(n,true)).join(''):'<span class="text-dim">없음</span>';
 }
 function renderMACD(){
-  const num=indSelected.macd;const draws=getDrawNums();
+  const num=selectedIndicatorNumber;const draws=getDrawNums();
   const raw=draws.map(d=>d.includes(num)?1:0);if(raw.length<30)return;
   const ema12=calcEMA(raw,12),ema26=calcEMA(raw,26);
   const macdLine=ema12.map((v,i)=>v-ema26[i]);const signal=calcEMA(macdLine,9);const histogram=macdLine.map((v,i)=>v-signal[i]);
@@ -9629,7 +9573,7 @@ function calcSupertrendData(num){
   return{trend:isUpArr,band:trendBand,actual:ts};
 }
 function renderSupertrend(){
-  const num=indSelected.super;const res=calcSupertrendData(num);if(res.trend.length===0)return;
+  const num=selectedIndicatorNumber;const res=calcSupertrendData(num);if(res.trend.length===0)return;
   const len=Math.min(60,res.band.length);
   const slicedActual=res.actual.slice(-len),slicedBand=res.band.slice(-len),slicedTrend=res.trend.slice(-len);
   const timeline=indTimeAxis(len),labels=timeline.labels;
@@ -9690,12 +9634,16 @@ function renderSignalHeatmap(){
   const byNum=[...scores].sort((a,b)=>a.num-b.num);
   const records=exclusionRecords();
   const rules=records.size?omrExclusionRules(Math.max(...records.keys())+1,records):new Map();
-  document.getElementById('signalHeatmap').innerHTML=byNum.map(s=>{const pct=(s.score-min)/range;const r=Math.round(255*pct),g=Math.round(100+155*(1-pct)),b_=Math.round(60*(1-pct));const hits=rules.get(s.num);return'<div class="hm-cell'+(hits?' next-excluded':'')+'" style="background:rgba('+r+','+g+','+b_+',.7);color:'+(pct>.5?'#000':'#fff')+'" title="'+s.num+'번'+(hits?' · 다음 회차 제외수 (조건 '+hits.join(', ')+')':'')+' · 균형 '+s.balanced+' · 추세 '+s.trend+' · 반등 '+s.rebound+'">'+s.num+'</div>'}).join('');
+  document.getElementById('signalHeatmap').innerHTML=byNum.map(s=>{const pct=(s.score-min)/range;const r=Math.round(255*pct),g=Math.round(100+155*(1-pct)),b_=Math.round(60*(1-pct));const hits=rules.get(s.num);return'<button type="button" onclick="selectIndicatorNumber('+s.num+')" aria-pressed="'+(s.num===selectedIndicatorNumber)+'" class="hm-cell'+(hits?' next-excluded':'')+'" style="background:rgba('+r+','+g+','+b_+',.7);color:'+(pct>.5?'#000':'#fff')+'" title="'+s.num+'번'+(hits?' · 다음 회차 제외수 (조건 '+hits.join(', ')+')':'')+' · 균형 '+s.balanced+' · 추세 '+s.trend+' · 반등 '+s.rebound+'">'+s.num+'</button>'}).join('');
 }
-function recalcSignal(){renderSignalHeatmap()}
+function selectIndicatorNumber(num){
+  selectedIndicatorNumber=num;
+  document.querySelectorAll('#signalHeatmap button').forEach(button=>button.setAttribute('aria-pressed',Number(button.textContent)===num));
+  renderIndicatorSub();
+}
 function renderIndicatorTab(){renderSignalHeatmap();renderIndicatorSub()}
 function renderIndicatorSub(){
-  if(curIndSub==='rsi')renderRSI();else if(curIndSub==='bb')renderBB();else if(curIndSub==='macd')renderMACD();else if(curIndSub==='super')renderSupertrend();else if(curIndSub==='mom')renderMomentum();else if(curIndSub==='range')renderRangeInd();
+  if(curIndSub==='bb')renderBB();else if(curIndSub==='macd')renderMACD();else renderSupertrend();
 }
 
 function repeatedEmptyCrosses(previous,earlier){
@@ -9839,6 +9787,22 @@ function recentExclusionRates(round,records,labels){
   return '<section class="mt8"><h3>조건별 최근 적중률</h3><p class="text-dim">'+round+'회 직전 기준 · 적중 횟수 / 판정 가능 회차</p><table><thead><tr><th>조건</th>'+periods.map(n=>'<th>최근 '+n+'회</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></section>';
 }
 let selectedExclusionRound=null;
+function candidateRows(value,draw,condition){
+  const nums=[].concat(value), entries=nums.length?nums:[null];
+  return entries.map((n,j)=>{
+    const valid=Number.isInteger(n)&&n>=1&&n<=45;
+    const shown=n==null?(nums.length?'자료 부족':'후보 없음'):valid?n:n+' (범위 밖)';
+    const conditionCell=j===0?'<td rowspan="'+entries.length+'">'+condition+'</td>':'';
+    let decision='';
+    if(draw){
+      const verdict=valid?exclusionVerdict(n,draw):'';
+      const missed=verdict==='출현'||verdict==='보너스';
+      const text=missed?'미적중':verdict||'—';
+      decision='<td class="ex-align '+(missed?'text-red':verdict==='적중'?'text-green':'text-dim')+'" title="'+verdict+'">'+text+'</td>';
+    }
+    return '<tr>'+conditionCell+'<td class="ex-align"><b>'+shown+'</b></td>'+decision+'</tr>';
+  }).join('');
+}
 function renderExclusionBasis(ratesOnly=false){
   const box=document.getElementById(ratesOnly?'ratesBasis':'exclusionBasis');
   const records=exclusionRecords();
@@ -9872,12 +9836,12 @@ function renderExclusionBasis(ratesOnly=false){
     const values=exclusionValues(round,records);
     const reasons=exclusionReasons(round,records,values);
     const rows=values.map((v,i)=>{
-      const valid=v!=null && v>=1 && v<=45;
-      const shown=Array.isArray(v)?(v.join(', ')||'후보 없음'):valid?v:v==null?'자료 부족':v+' (범위 밖)';
-      return '<tr><td>'+ (i+1)+'. '+labels[i]+'<div class="text-dim" style="margin:4px 0 8px;font-size:12px">계산 근거 · '+reasons[i]+'</div></td><td><b>'+shown+'</b></td>'+(draw?'<td>'+exclusionVerdict(v,draw)+'</td>':'')+'</tr>'+ (i<7 && (v!=null || (i===2 && round>4)) ? '<tr><td colspan="'+(draw?3:2)+'">'+exclusionDiagram(i,round,records,values)+'</td></tr>' : '');
+      const condition=(i+1)+'. '+labels[i]+'<div class="text-dim" style="margin:4px 0 8px;font-size:12px">계산 근거 · '+reasons[i]+'</div>';
+      const diagram=i<7 && (v!=null || (i===2 && round>4)) ? '<tr><td colspan="'+(draw?3:2)+'">'+exclusionDiagram(i,round,records,values)+'</td></tr>' : '';
+      return candidateRows(v,draw,condition)+diagram;
     }).join('');
     let panel=draw?'<p>당첨번호 '+draw.nums.join(' · ')+'　보너스 '+(draw.bonus||'미확인')+'</p>':'';
-    panel+='<table style="width:100%;text-align:left"><thead><tr><th>조건</th><th>제외수 후보</th>'+(draw?'<th>판정</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table>';
+    panel+='<table style="width:100%;text-align:left"><thead><tr><th>조건</th><th class="ex-align">제외수 후보</th>'+(draw?'<th class="ex-align">판정</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table>';
     rememberRound();
     panel+='<details class="mt8"><summary>저장된 전체 회차의 조건별 적중률</summary><p>본번호와 보너스에 모두 없으면 적중입니다. 후보가 없는 회차, 범위 밖 값과 판정할 수 없는 회차는 집계에서 제외합니다.</p>'+totals.map((t,i)=>'<p>'+(i+1)+'번 · '+t.hits+' / '+t.count+'회'+(t.count?' ('+(100*t.hits/t.count).toFixed(1)+'%)':'')+'</p>').join('')+'</details>';
     table.innerHTML=panel;
