@@ -117,6 +117,7 @@ input[type=date]{background:var(--bg);color:var(--text);border:1px solid var(--b
 .result-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;flex-wrap:wrap;gap:4px}
 .result-row+.result-row{border-top:1px solid rgba(30,45,69,.12)}
 .result-meta{font-size:10px;color:var(--textDim);display:flex;gap:6px}
+#genResultBody .result-index,#genResultBody .result-meta{font-weight:800}
 .heatmap{display:grid;grid-template-columns:repeat(23,minmax(0,1fr));gap:2px 1px;width:100%;container-type:inline-size;margin:10px 0}
 .hm-cell{min-width:0;height:22px;border-radius:2px;display:flex;align-items:center;justify-content:center;font:700 min(12px,3.2cqw)/1 Arial,sans-serif;cursor:default}
 .hm-cell.next-excluded{box-shadow:inset 0 0 0 2px #ff4848}
@@ -185,7 +186,13 @@ p{margin-bottom:6px;line-height:1.6}
 .hist-round[open] summary{margin-bottom:12px}
 .wealth-fields label{display:grid;gap:4px;min-width:0}.wealth-fields input,.wealth-fields select{min-width:0;width:100%;box-sizing:border-box}#wealthReading{white-space:pre-line;line-height:1.7}#wealthReading:empty{display:none}
 .wealth-time{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:4px;margin-top:4px}
+.gen-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.gen-layout>.card{min-width:0;margin-bottom:0}
+.gen-strategy-card{display:flex;flex-direction:column}
+.gen-strategy-card #strategyList{display:grid;grid-auto-rows:minmax(35px,1fr);gap:4px;flex:1}
+.gen-strategy-card .strategy-btn{height:100%;margin:0}
 .gen-number-grid button.omr-cell{cursor:pointer;padding:0;min-width:0}
+@media(max-width:640px){.gen-layout{grid-template-columns:minmax(0,1fr)}}
 #signalHeatmap button{cursor:pointer;border:0;padding:0}#signalHeatmap button[aria-pressed="true"]{outline:2px solid white;outline-offset:1px;z-index:1}
 .ex-align{text-align:center;vertical-align:middle;width:5.6em;font-variant-numeric:tabular-nums}
 .line-boards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;text-align:center}.line-boards figcaption{font-weight:700;margin:8px}
@@ -286,8 +293,10 @@ p{margin-bottom:6px;line-height:1.6}
 
 <!-- ═══════════ 탭2: 번호생성 ═══════════ -->
 <div id="tab-generate" class="hidden">
+  <div class="gen-layout">
   <div class="card"><div class="flex-between gap8"><div><span style="font-size:12px;font-weight:600">세트 수: </span><select id="genCount"><option value="1">1</option><option value="3">3</option><option value="5" selected="">5</option><option value="10">10</option></select></div><button class="btn btn-primary" onclick="generateNumbers()">🎲 번호 생성</button></div><div id="genExclusions" class="mt8"></div></div>
-  <div class="card"><div class="card-title">🧮 번호 생성 전략</div><div id="strategyList"><button class="strategy-btn active" onclick="selStrat='balanced';renderStrategies()"><div><div class="name">균형 분포</div></div><span class="text-gold">✓</span> </button><button class="strategy-btn" onclick="selStrat='antiPop';renderStrategies()"><div><div class="name">인기번호 회피</div></div> </button><button class="strategy-btn" onclick="selStrat='poisson';renderStrategies()"><div><div class="name">저빈도 가중</div></div> </button><button class="strategy-btn" onclick="selStrat='gap';renderStrategies()"><div><div class="name">갭 분석</div></div> </button></div></div>
+  <div class="card gen-strategy-card"><div class="card-title">🧮 번호 생성 전략</div><div id="strategyList"><button class="strategy-btn active" onclick="selStrat='balanced';renderStrategies()"><div><div class="name">균형 분포</div></div><span class="text-gold">✓</span> </button><button class="strategy-btn" onclick="selStrat='antiPop';renderStrategies()"><div><div class="name">인기번호 회피</div></div> </button><button class="strategy-btn" onclick="selStrat='poisson';renderStrategies()"><div><div class="name">저빈도 가중</div></div> </button><button class="strategy-btn" onclick="selStrat='gap';renderStrategies()"><div><div class="name">갭 분석</div></div> </button></div></div>
+  </div>
   <div id="genResults" class="hidden"><div class="card"><div class="card-title" id="genResultTitle"></div><div id="genResultBody"></div></div></div>
 
 
@@ -10492,10 +10501,6 @@ function renderBayes(){
 function getGenerationDraws(){
   return DRAWS;
 }
-function generationPeriodLabel(){
-  const draws=getGenerationDraws();
-  return '전체 · '+(draws.length?draws[0].round+'~'+draws.at(-1).round+'회 · '+draws.length+'개 회차':'데이터 없음');
-}
 
 const strategies=[{id:'balanced',name:'균형 분포',desc:'구간 편중을 줄인 형태 분산'},{id:'antiPop',name:'인기번호 회피',desc:'32~45를 늘려 타인과의 조합 중복 가능성 완화'},{id:'poisson',name:'저빈도 가중',desc:'선택 기간의 기대 출현 대비 저빈도 번호 가중'},{id:'gap',name:'갭 분석',desc:'최근 미출현 번호 우선 — 평균회귀 관점'}];
 let selStrat='balanced';
@@ -10630,8 +10635,8 @@ function generateNumbers(){
   }
   generationSnapshot=generationRecord(targetRound);
   document.getElementById('genResults').classList.remove('hidden');
-  document.getElementById('genResultTitle').textContent='🎯 생성 결과 ('+stratNames[selStrat]+') · '+generationPeriodLabel()+' · 대상 '+generationSnapshot.targetRound+'회 · '+LEVELS[exclusionLevel].name;
-  document.getElementById('genResultBody').innerHTML=results.map((r,i)=>'<div class="result-row"><div class="flex-center gap4"><span style="font-size:10px;color:var(--textDim);width:20px">#'+(i+1)+'</span>'+r.nums.map(n=>renderBall(n)).join('')+'</div><div class="result-meta"><span>합:'+r.sum+'</span><span>홀짝:'+r.oe+'</span><span>균형:'+r.score+'</span></div></div>').join('');
+  document.getElementById('genResultTitle').textContent='🎯 생성 결과 ('+stratNames[selStrat]+')';
+  document.getElementById('genResultBody').innerHTML=results.map((r,i)=>'<div class="result-row"><div class="flex-center gap4"><span class="result-index" style="font-size:10px;color:var(--textDim);width:20px">#'+(i+1)+'</span>'+r.nums.map(n=>renderBall(n)).join('')+'</div><div class="result-meta"><span>합:'+r.sum+'</span><span>홀짝:'+r.oe+'</span><span>균형:'+r.score+'</span></div></div>').join('');
   const odds=generationOdds(results.map(r=>r.nums),pool);
   document.getElementById('genResultBody').insertAdjacentHTML('afterbegin','<div class="info-box info-green">'+odds+'</div>');
 }
