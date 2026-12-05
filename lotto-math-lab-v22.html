@@ -64,7 +64,7 @@ body{background:var(--bg);color:var(--text);font-family:'Pretendard',-apple-syst
 .dot-red{background:var(--red);box-shadow:0 0 6px var(--red)}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
 .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin-bottom:14px;background:var(--card);border-radius:10px;padding:3px;border:1px solid var(--border)}
-.tabs>.tab{min-width:0}.tab{padding:9px 0;text-align:center;border:none;border-radius:8px;cursor:pointer;font-weight:800;font-size:10pt;transition:all .2s;background:transparent;color:var(--textDim)}
+.tabs>.tab{min-width:0}.tab-spaced{white-space:pre}.tab{padding:9px 0;text-align:center;border:none;border-radius:8px;cursor:pointer;font-weight:800;font-size:10pt;transition:all .2s;background:transparent;color:var(--textDim)}
 .tab.active{background:var(--gold);color:var(--bg)}
 .sub-tabs{display:flex;gap:3px;margin-bottom:10px;overflow-x:auto}
 .sub-tab{flex:1;padding:6px 10px;border:none;border-radius:7px;cursor:pointer;font-weight:700;font-size:11px;transition:all .2s;background:var(--border);color:var(--text);white-space:nowrap}
@@ -220,8 +220,8 @@ p{margin-bottom:6px;line-height:1.6}
   </div>
 </div>
 <div class="tabs">
-  <button class="tab" onclick="switchTab('stats')">통계</button>
-  <button class="tab" onclick="switchTab('generate')">생성</button>
+  <button class="tab" onclick="switchTab('stats')" aria-label="통계"><span class="tab-spaced">통     계</span></button>
+  <button class="tab" onclick="switchTab('generate')" aria-label="생성"><span class="tab-spaced">생     성</span></button>
   <button class="tab active" onclick="switchTab('history')">당첨히스토리</button>
   <button class="tab" onclick="switchTab('analyze')">제외수 분석</button>
   <button class="tab" onclick="switchTab('rates')">제외수 적중률</button>
@@ -325,12 +325,12 @@ p{margin-bottom:6px;line-height:1.6}
     <div class="heatmap" id="signalHeatmap"></div>
   </div>
   <div class="sub-tabs">
-    <button class="sub-tab active" onclick="switchIndSub('bb')">볼린저</button>
-    <button class="sub-tab" onclick="switchIndSub('macd')">MACD</button>
+    <button class="sub-tab active" onclick="switchIndSub('macd')">MACD</button>
     <button class="sub-tab" onclick="switchIndSub('super')">슈퍼트렌드</button>
+    <button class="sub-tab" onclick="switchIndSub('bb')">볼린저</button>
   </div>
 
-  <div id="ind-bb">
+  <div id="ind-bb" class="hidden">
     <div class="card"><div class="card-title">📉 볼린저밴드</div>
       
       <div class="chart-wrapper" style="height:200px"><canvas id="bbChart"></canvas></div>
@@ -338,7 +338,7 @@ p{margin-bottom:6px;line-height:1.6}
     </div>
   </div>
 
-  <div id="ind-macd" class="hidden">
+  <div id="ind-macd">
     <div class="card"><div class="card-title">📊 MACD</div>
       
       <div class="chart-wrapper" style="height:220px"><canvas id="macdChart"></canvas></div>
@@ -10360,7 +10360,7 @@ function updateStatusBar(){
 }
 
 /* ===== 탭 전환 ===== */
-let curTab='stats', curSub='freq', curIndSub='bb';
+let curTab='stats', curSub='freq', curIndSub='macd';
 function switchTab(id){
   const tabs = ['stats','generate','history','analyze','rates','indicator'];
   if(!tabs.includes(id)) id='stats';
@@ -10371,7 +10371,7 @@ function switchTab(id){
   if(id==='analyze'||id==='rates') renderExclusionBasis(id==='rates');
   if(id==='generate')renderGenerationExclusions();
   if(id==='stats') renderStatsTab();
-  if(id==='indicator') renderIndicatorTab();
+  if(id==='indicator'){renderSignalHeatmap();switchIndSub('macd');}
   if(id==='history'){initHistoryInputs();renderHistory();}
 
 }
@@ -10382,7 +10382,7 @@ function switchSubTab(id){
 }
 
 function switchIndSub(id){
-  const subTabs = ['bb','macd','super'];
+  const subTabs = ['macd','super','bb'];
   document.querySelectorAll('#tab-indicator .sub-tab').forEach((t,i)=>t.classList.toggle('active', subTabs[i]===id));
   subTabs.forEach(s=>document.getElementById('ind-'+s).classList.toggle('hidden',s!==id));
   curIndSub=id; renderIndicatorSub();
