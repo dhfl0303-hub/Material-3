@@ -181,7 +181,7 @@ p{margin-bottom:6px;line-height:1.6}
 .hist-round.hit{background:#153429;border-color:#3c8965}
 .hist-round.miss{background:#41232e;border-color:#a95771}
 .hist-round summary{cursor:pointer;font-weight:600}
-.ex-rule-group summary{cursor:pointer;font-weight:700}.ex-rule-group[open] summary{margin-bottom:8px}
+.rule-perfect{display:inline-block;color:var(--green,#4ade80);font-size:10px;white-space:nowrap;font-weight:700}.ex-rule-group summary{cursor:pointer;font-weight:700}.ex-rule-group[open] summary{margin-bottom:8px}
 .hist-head{display:inline-flex;width:calc(100% - 1.6em);vertical-align:top;justify-content:space-between;align-items:baseline;gap:.5em}.hist-head>span{white-space:nowrap}.hist-head .hist-round-name{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:0 .65em;white-space:normal}.hist-line-count{font-size:.75em;color:var(--textDim);font-weight:600;white-space:nowrap}.hist-head small{display:flex;justify-content:flex-end;align-items:baseline;gap:.4em;text-align:right;font-weight:400}.hist-head time{white-space:nowrap}.hist-miss-detail{color:#ffabbc}
 .hist-round[open] summary{margin-bottom:12px}
 .wealth-fields label{display:grid;gap:4px;min-width:0}.wealth-fields input,.wealth-fields select{min-width:0;width:100%;box-sizing:border-box}#wealthReading{white-space:pre-line;line-height:1.7}#wealthReading:empty{display:none}
@@ -198,9 +198,10 @@ p{margin-bottom:6px;line-height:1.6}
 .line-boards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;text-align:center}.line-boards figcaption{font-weight:700;margin:8px}
 
 .rate-warn{color:var(--orange)!important}.stat-val.text-green{color:var(--green)}.stat-val.text-red{color:var(--red)}
-.rate-levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.rate-level{padding:6px 2px;min-width:0;font-size:10pt;line-height:1.3;white-space:normal}.rate-level small{display:block;font-size:10pt;color:var(--textDim);margin-top:3px}.rate-overview{background:var(--bg);border-radius:8px;padding:8px}.rate-combos{margin:8px 0 6px;padding-top:6px;border-top:1px solid var(--border)}.rate-overview p{font-size:11px;margin-bottom:8px}.rate-omr{max-width:205px;margin:6px auto}
+.rate-levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.rate-level{padding:8px 2px;min-width:0;font-size:13pt;font-weight:800;line-height:1.25;white-space:normal}.rate-overview{background:var(--bg);border-radius:8px;padding:8px}.rate-combos{margin:8px 0 6px;padding-top:6px;border-top:1px solid var(--border)}.rate-overview p{font-size:11px;margin-bottom:8px}.rate-omr{max-width:205px;margin:6px auto}
 .rate-scroll{overflow-x:auto;max-width:100%;position:relative;isolation:isolate;scrollbar-width:thin}.rate-table{width:max-content;min-width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}.rate-table th,.rate-table td{text-align:center;white-space:nowrap;padding:2px 4px;height:23px;line-height:1.15;border-bottom:1px solid var(--border);font-size:11px;background:var(--bg)}.rate-table tbody tr:nth-child(even)>*{background:var(--card)}.rate-table .rate-discard>*{background:#172235;color:var(--red);font-weight:700}.rate-table thead th{height:39px;background:#172235;font-size:10px}.rate-table .rate-round{min-width:48px}.rate-table small{font-size:9px}.rate-table .rate-left{position:sticky;left:0;z-index:2;min-width:40px}.rate-table .rate-right{position:sticky;z-index:2;background:#172235;white-space:normal;word-break:keep-all}.rate-table .rate-state{right:0;width:66px;min-width:66px;font-size:10px}.rate-table .rate-num{right:66px;width:47px;min-width:47px;font-size:inherit}.rate-table thead .rate-num,.rate-table .rate-num .rate-value{color:#fff;font-weight:700}.rate-table .rate-num .rate-value-negative{color:#111B2E}.rate-table tbody tr:nth-child(even) .rate-num .rate-value-negative{color:#172235}.rate-table tbody .rate-num{font-size:11px}.rate-table thead .rate-num{font-size:10px}.rate-table .rate-pct{right:113px;width:55px;min-width:55px}.rate-table thead .rate-left,.rate-table thead .rate-right{z-index:3}.rate-table .rate-left{box-shadow:1px 0 0 var(--border)}.rate-table .rate-pct{box-shadow:-1px 0 0 var(--border)}
-@media(max-width:500px){.rate-level{font-size:10px}.rate-table .rate-round{min-width:34px}.rate-table th,.rate-table td{padding:2px 3px}.rate-table .rate-left{min-width:36px}.rate-table .rate-state{width:53px;min-width:53px}.rate-table .rate-num{right:53px;width:40px;min-width:40px}.rate-table .rate-pct{right:93px;width:47px;min-width:47px}}
+@media(max-width:760px){.rate-levels{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:500px){.rate-level{font-size:13px}.rate-table .rate-round{min-width:34px}.rate-table th,.rate-table td{padding:2px 3px}.rate-table .rate-left{min-width:36px}.rate-table .rate-state{width:53px;min-width:53px}.rate-table .rate-num{right:53px;width:40px;min-width:40px}.rate-table .rate-pct{right:93px;width:47px;min-width:47px}}
 
 .rate-nav{display:flex;align-items:center;gap:6px;margin:4px 0 8px;font-size:11px;color:var(--textDim);flex-wrap:wrap}.rate-nav-controls{display:flex;align-items:center;gap:6px;flex:1;min-width:130px}.rate-nav-controls input[type=range]{flex:1;min-width:40px;cursor:pointer}.rate-nav-controls .btn{white-space:nowrap;padding:4px 7px}.rate-nav-controls button:disabled{opacity:.4;cursor:default}.rate-range{white-space:nowrap;font-variant-numeric:tabular-nums}.rate-scroll{touch-action:pan-x pan-y;scrollbar-width:auto;scrollbar-color:var(--goldDim) var(--border)}
 </style>
@@ -10601,8 +10602,7 @@ function renderGenerationExclusions(){
     const removed=excluded.has(n);
     return '<button type="button" class="omr-cell'+(removed?' excluded':'')+'" data-num="'+n+'" aria-label="'+n+'번 제외" aria-pressed="'+removed+'">'+n+'</button>';
   }).join('');
-  box.innerHTML='<div class="text-dim mb6">'+round+'회 번호 선택 · <b class="text-gold">'+level.name+
-    ' ('+level.span+'회)</b> · 빨간 번호는 제외</div><div class="omr-grid gen-number-grid">'+buttons+'</div>';
+  box.innerHTML='<div class="text-dim mb6">'+round+'회 번호 선택 · <b class="text-gold">'+level.label+'</b> · 빨간 번호는 제외</div><div class="omr-grid gen-number-grid">'+buttons+'</div>';
   box.onclick=event=>{
     const btn=event.target.closest('button[data-num]');
     if(!btn)return;
@@ -10917,8 +10917,14 @@ function renderMACD(){
   const raw=draws.map(d=>d.includes(num)?1:0);if(raw.length<30)return;
   const ema12=calcEMA(raw,12),ema26=calcEMA(raw,26);
   const macdLine=ema12.map((v,i)=>v-ema26[i]);const signal=calcEMA(macdLine,9);const histogram=macdLine.map((v,i)=>v-signal[i]);
-  const len=Math.min(100,macdLine.length);const ml=macdLine.slice(-len),sl=signal.slice(-len),hl=histogram.slice(-len);
+  const len=Math.min(12,macdLine.length);const ml=macdLine.slice(-len),sl=signal.slice(-len),hl=histogram.slice(-len);
   const timeline=indTimeAxis(len),labels=timeline.labels;
+  const recentDraws=draws.slice(-len);
+  timeline.x.ticks.maxTicksLimit=len;
+  timeline.tooltip.callbacks.afterTitle=items=>{
+    const row=recentDraws[items[0]?.dataIndex];
+    return row ? num+'번 · '+(row.includes(num)?'본번호 출현':'본번호 미출현') : '';
+  };
   destroyChart('macdChart');
   if(typeof Chart!=='undefined'){
     CI.macdChart=new Chart(document.getElementById('macdChart'),{type:'bar',data:{labels,datasets:[{type:'line',label:'MACD',data:ml,borderColor:'#F0C040',borderWidth:2,pointRadius:0,fill:false,order:1},{type:'line',label:'Signal',data:sl,borderColor:'#FF4757',borderWidth:1.5,pointRadius:0,fill:false,borderDash:[4,4],order:2},{type:'bar',label:'Histogram',data:hl,backgroundColor:hl.map(v=>v>=0?'rgba(46,213,115,.5)':'rgba(255,71,87,.5)'),borderRadius:1,order:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#8899AA',font:{size:9}}},tooltip:timeline.tooltip},scales:{x:timeline.x,y:{title:indAxisTitle('MACD / Signal / 차이'),ticks:{color:'#556677',font:{size:9}},grid:{color:chartGridColor}}}}});
@@ -11033,7 +11039,104 @@ const ROUND_NUMBER_RULES=[
   ['각 자릿수에 왼쪽부터 4·3·2·1을 곱해 더하기',([a,b,c,d])=>4*a+3*b+2*c+d],
   ['이웃한 자릿수 곱의 합',([a,b,c,d])=>a*b+b*c+c*d]
 ];
-const RULE_COUNT=19+EXTRA_EXCLUSION_RULES.length+ROUND_NUMBER_RULES.length;
+const NEW_EXCLUSION_RULES=[
+ ["sum",[1,4],1],
+ ["sum",[1,4],5],
+ ["sum",[1,4],6],
+ ["sum",[1,3],7],
+ ["sum",[1,3],9],
+ ["sum",[1,3],10],
+ ["sum",[1,4],10],
+ ["sum",[1,0],15],
+ ["sum",[1,2],16],
+ ["sum",[1,4],22],
+ ["sum",[2,1],1],
+ ["sum",[5,2],1],
+ ["sum",[7,6],1],
+ ["sum",[8,3],1],
+ ["sum",[9,6],1],
+ ["sum",[10,3],1],
+ ["sum",[10,5],1],
+ ["sum",[2,4],2],
+ ["sum",[3,1],2],
+ ["sum",[3,5],2],
+ ["sum",[6,4],2],
+ ["sum",[9,4],2],
+ ["sum",[10,0],2],
+ ["sum",[10,6],2],
+ ["sum",[3,4],3],
+ ["sum",[4,2],3],
+ ["sum",[5,5],3],
+ ["sum",[6,4],3],
+ ["sum",[7,5],3],
+ ["sum",[9,6],3],
+ ["sum",[2,4],4],
+ ["sum",[3,0],4],
+ ["sum",[10,6],4],
+ ["sum",[6,3],5],
+ ["sum",[10,2],5],
+ ["sum",[2,3],6],
+ ["sum",[8,3],6],
+ ["sum",[9,4],6],
+ ["sum",[2,2],7],
+ ["sum",[2,3],7],
+ ["sum",[5,4],7],
+ ["sum",[7,0],7],
+ ["sum",[7,3],7],
+ ["sum",[8,5],7],
+ ["sum",[10,1],7],
+ ["sum",[2,3],8],
+ ["sum",[3,0],8],
+ ["sum",[4,1],8],
+ ["sum",[4,6],8],
+ ["sum",[5,0],8],
+ ["sum",[5,1],8],
+ ["sum",[5,4],8],
+ ["sum",[8,4],8],
+ ["sum",[9,3],8],
+ ["sum",[9,5],8],
+ ["sum",[10,1],8],
+ ["sum",[10,5],8],
+ ["sum",[2,5],9],
+ ["sum",[4,0],9],
+ ["sum",[10,4],9],
+ ["sum",[5,2],10],
+ ["sum",[5,3],10],
+ ["sum",[6,4],10],
+ ["sum",[6,6],10],
+ ["sum",[7,5],10],
+ ["sum",[9,2],10],
+ ["sum",[10,5],10],
+ ["sum",[2,2],11],
+ ["sum",[4,5],11],
+ ["sum",[6,6],11],
+ ["sum",[8,2],11],
+ ["sum",[4,4],12],
+ ["sum",[7,2],12],
+ ["sum",[8,6],12],
+ ["sum",[10,5],12],
+ ["sum",[1,2],13],
+ ["sum",[2,6],13],
+ ["sum",[3,6],13],
+ ["sum",[4,3],13],
+ ["sum",[4,4],13],
+ ["sum",[7,4],13],
+ ["sum",[9,1],13],
+ ["sum",[10,0],13],
+ ["sum",[10,1],13],
+ ["sum",[2,0],14],
+ ["sum",[3,5],14],
+ ["sum",[6,2],14],
+ ["sum",[6,6],14],
+ ["sum",[7,5],14],
+ ["sum",[8,2],14],
+ ["sum",[10,3],14],
+ ["sum",[3,4],15],
+ ["sum",[5,2],15],
+ ["sum",[5,4],15],
+ ["sum",[6,3],15]
+];
+const RULE_COUNT=19+EXTRA_EXCLUSION_RULES.length+ROUND_NUMBER_RULES.length+NEW_EXCLUSION_RULES.length;
 function roundNumberDigits(round){
   return String(round).padStart(4,'0').slice(-4).split('').map(Number);
 }
@@ -11078,7 +11181,8 @@ function exclusionValues(round,records){
     previous && 46-previous.nums[3],
     previous?.nums[4],
     ...EXTRA_EXCLUSION_RULES.map(rule=>extraValue(rule,round,records)),
-    ...ROUND_NUMBER_RULES.map(([,calculate])=>roundNumberExclusion(calculate(roundNumberDigits(round))))
+    ...ROUND_NUMBER_RULES.map(([,calculate])=>roundNumberExclusion(calculate(roundNumberDigits(round)))),
+    ...NEW_EXCLUSION_RULES.map(rule=>extraValue(rule,round,records))
   ];
 }
 
@@ -11113,7 +11217,8 @@ function exclusionReasons(round,records,values){
     prev ? (round-1)+"회 · 46 − "+prev.nums[3]+" = "+values[17] : missing(round-1),
     pick(round-1,4),
     ...EXTRA_EXCLUSION_RULES.map((rule,j)=>extraRuleText(rule,round,records)+(values[j+19]==null?' · 자료 부족':' = '+values[j+19])),
-    ...ROUND_NUMBER_RULES.map(rule=>roundNumberRuleReason(rule,round))
+    ...ROUND_NUMBER_RULES.map(rule=>roundNumberRuleReason(rule,round)),
+    ...NEW_EXCLUSION_RULES.map((rule,j)=>extraRuleText(rule,round,records)+(values[j+55]==null?" · 자료 부족":" = "+values[j+55]))
   ];
 }
 
@@ -11190,10 +11295,10 @@ function exclusionRecords(){
   return records;
 }
 
-// 통계 기간은 선택한 제외수 강화 단계의 검증 기간과 일치한다.
+// 통계 기간은 선택한 제외수 기준 단계의 검증 기간과 일치한다.
 let exclusionLevel=0;
 try { const saved=localStorage.getItem('lotto_exclusion_level');if(saved!==null&&/^[0-3]$/.test(saved))exclusionLevel=Number(saved); } catch(e){}
-const LEVELS=[{name:'기본',span:5,rate:90},{name:'1차 강화',span:10,rate:95},{name:'2차 강화',span:15,rate:100},{name:'3차 강화',span:20,rate:100}];
+const LEVELS=[{name:'기본',span:5,rate:90},{name:'1차 강화',span:10,rate:95},{name:'2차 강화',span:15,rate:100},{name:'3차 강화',span:20,rate:100}].map(level=>({...level,label:level.span+'회 · '+level.rate+(level.rate<100?'~100':'')+'%'}));
 const exclusionCache=new WeakMap();
 const DISCARD_SPAN=20;
 function ruleOutcome(value,draw){
@@ -11229,6 +11334,9 @@ function exclusionTimeline(records){
     }
   }
   const t={outcomes,states};exclusionCache.set(records,t);return t;
+}
+function perfectRuleBadge(stats){
+  return stats.hits===stats.results.length ? ' <small class="rule-perfect" title="직전 '+stats.results.length+'회 모두 적중">100%</small>' : '';
 }
 function periodRuleStats(round,span,timeline){
   return Array.from({length:RULE_COUNT},(_,i)=>{
@@ -11280,7 +11388,7 @@ function recentExclusionRates(round,records,labels){
   const rules=omrExclusionRules(round,records,selection);
   const perfect=stats.filter(s=>s.hits===span).length,good=stats.filter(s=>s.hits===span-1).length;
   const remain=Array.from({length:45},(_,i)=>i+1).filter(n=>!rules.has(n));
-  const levelButtons=LEVELS.map((l,i)=>'<button type="button" class="btn btn-outline rate-level '+(i===exclusionLevel?'active':'')+'" data-rate-level="'+i+'">'+l.name+'<small>'+l.span+'회 · '+l.rate+(l.rate<100?'~100':'')+'%</small></button>').join('');
+  const levelButtons=LEVELS.map((l,i)=>'<button type="button" class="btn btn-outline rate-level '+(i===exclusionLevel?'active':'')+'" data-rate-level="'+i+'">'+l.label+'</button>').join('');
   const summary=[[`100% · ${span}/${span}`,perfect,'text-green'],[`${(100*(span-1)/span).toFixed(1).replace(/\.0$/,'')}% · ${span-1}/${span}`,good,'rate-warn'],['기타',RULE_COUNT-perfect-good,'']].map(([label,n,color])=>'<div class="stat"><div class="stat-label">'+label+'</div><div class="stat-val '+color+'">'+n+'개</div></div>').join('');
   const numbers=Array.from({length:45},(_,i)=>i+1).map(n=>'<div class="omr-cell '+(rules.has(n)?'excluded':'')+'" title="'+(rules.has(n)?'제외 · 조건 '+rules.get(n).join(', '):'잔여 번호')+'">'+n+'</div>').join('');
   const currentDraw=records.get(round);
@@ -11308,7 +11416,7 @@ function recentExclusionRates(round,records,labels){
     return '<span class="'+color+'"'+(outcome&&!shown?' title="'+outcome+'"':'')+'>'+(emphasize?'<b class="rate-value'+(Number.isInteger(value)&&value<0?' rate-value-negative':'')+'">'+candidate+'</b>':candidate)+
       (shown?'<br><small>'+shown+'</small>':'')+'</span>';
   }
-  const twentyStats=span===DISCARD_SPAN?stats:periodRuleStats(round,DISCARD_SPAN,t);
+  const badgeStats=stats;
   const rows=stats.map((s,i)=>{
     const state=selection.status[i];
     const stoppedAt=i>=PREVIOUS_DRAW_RULE_COUNT?stateAtRound?.[i]?.stopped:null;
@@ -11316,7 +11424,7 @@ function recentExclusionRates(round,records,labels){
     const applied=selection.active[i];
     const discarded=state==='폐기';
     const stateReason=discarded
-      ?'직전 20회 '+twentyStats[i].rate+'% · 50% 초과 시 정상 구간 복귀'
+      ?'직전 20회 기준 · 50% 미만 폐기, 50% 초과 시 복귀'
       :stoppedAt?stoppedAt+'회 후 중단 (직전 5회 중 2회 이상 미적중). 다시 미적중하면 다음 회차에 재심사.'
       :state==='적용'?(i<PREVIOUS_DRAW_RULE_COUNT?'직전 회차 적중':''):state;
     const history=historyActual.map((results,j)=>{
@@ -11328,12 +11436,12 @@ function recentExclusionRates(round,records,labels){
     const {rate,hits,missing}=s;
     const percentage='<td class="rate-right rate-pct '+(missing?'text-dim':evalColor(rate))+'" title="'+hits+'/'+span+'회 적중">'+
       (missing?'자료 부족':rate.toFixed(1).replace(/\.0$/,'')+'%')+'</td>';
-    return '<tr><th scope="row" class="rate-left" title="'+labels[i]+'">'+(i+1)+'번'+
-      (discarded&&span!==DISCARD_SPAN?'<br><small>'+twentyStats[i].rate+'%</small>':'')+'</th>'
+    return '<tr><th scope="row" class="rate-left" title="'+labels[i]+'">'+(i+1)+'번'+perfectRuleBadge(badgeStats[i])+
+      '</th>'
       +history+percentage
       +'<td class="rate-right rate-num">'+resultCell(v,actual[i]==='판정 대기'?'':actual[i],true)+'</td>'
       +'<td class="rate-right rate-state '+(applied?'text-green':'text-red')+'" title="'+stateReason+'">'+
-        (discarded?'폐기':applied?'적용':'미적용')+'</td></tr>';
+        (discarded?'폐기':applied?'적용':state==='보류'?'보류':'미적용')+'</td></tr>';
   });
   const normalRows=rows.filter((_,i)=>selection.status[i]!=='폐기');
   const discardedRows=rows.filter((_,i)=>selection.status[i]==='폐기');
@@ -11347,7 +11455,7 @@ function recentExclusionRates(round,records,labels){
     ?'<p><b>'+round+'회 실제 적용 성적</b> · 본번호 '+currentDraw.nums.join(', ')+' + 보너스 '+(currentDraw.bonus??'미확인')+'<br>적용 '+applied+'개 · 적중 '+currentHits+'개 · 미적중 '+currentMisses+'개'+rate+'</p>'
     :'<p><b>'+round+'회</b> · 적용 예정 '+applied+'개</p>';
   const incomplete=Array.from({length:span},(_,j)=>round-span+j).filter(r=>!records.get(r)?.bonus).length;
-  return '<div class="card-title">제외수 강화 단계</div><div class="rate-levels mb8">'+levelButtons+'</div><div class="grid3 mb10">'+summary+'</div>'+currentSummary+'<div class="rate-overview"><div class="grid3"><div class="stat"><div class="stat-val">'+selection.active.filter(Boolean).length+'개</div><div class="stat-label">적용 조건</div></div><div class="stat"><div class="stat-val text-red">'+rules.size+'개</div><div class="stat-label">실제 제외수</div></div><div class="stat"><div class="stat-val text-green">'+remain.length+'개</div><div class="stat-label">잔여 번호</div></div></div><div class="flex-between rate-combos"><span class="text-dim">잔여 번호 조합 수</span><b class="text-gold">'+comb(remain.length,6).toLocaleString('ko-KR')+'개</b></div><p class="text-green">'+(remain.join(', ')||'없음')+'</p><div class="omr-grid rate-omr">'+numbers+'</div></div><div class="flex-between flex-wrap gap4 mt10 mb6"><b class="text-gold">1~'+RULE_COUNT+'번 조건별 검증 및 실제 적용</b><small class="text-dim">회차별 성적 (적중/적용)</small></div>'+(incomplete?'<p class="text-dim" style="font-size:11px">선택 기간 중 '+incomplete+'회 당첨번호 자료 부족</p>':'')+'<div class="rate-nav"><span class="rate-range">'+(round-span)+'~'+(round-1)+'회 · 총 '+span+'회</span><div class="rate-nav-controls"><button type="button" class="btn btn-outline btn-sm" data-rate-edge="first" aria-label="첫 회차로 이동">◀ 처음</button><input type="range" min="0" max="1" value="0" step="1" data-rate-slider aria-label="회차 가로 이동"><button type="button" class="btn btn-outline btn-sm" data-rate-edge="last" aria-label="최신 회차로 이동">최신 ▶</button></div></div><div class="rate-scroll" tabindex="0" aria-label="회차별 평가율 표, 좌우 스크롤"><table class="rate-table"><thead><tr><th class="rate-left">조건</th>'+headers+'<th scope="col" class="rate-right rate-pct">직전 '+span+'회<br>검증률</th>'+'<th class="rate-right rate-num">'+round+(currentDraw?.bonus?'회 제외수·판정':'회 제외수')+(evaluated?'<br><small>'+rate.trim().slice(1,-1)+' · '+currentHits+'/'+evaluated+'</small>':'')+'</th><th class="rate-right rate-state">'+round+'회 적용 상태</th></tr></thead><tbody>'+normalRows.join('')+'</tbody>'+discardSection+'</table></div>';
+  return '<div class="card-title">제외수 기준 단계</div><div class="rate-levels mb8">'+levelButtons+'</div><div class="grid3 mb10">'+summary+'</div>'+currentSummary+'<div class="rate-overview"><div class="grid3"><div class="stat"><div class="stat-val">'+selection.active.filter(Boolean).length+'개</div><div class="stat-label">적용 조건</div></div><div class="stat"><div class="stat-val text-red">'+rules.size+'개</div><div class="stat-label">실제 제외수</div></div><div class="stat"><div class="stat-val text-green">'+remain.length+'개</div><div class="stat-label">잔여 번호</div></div></div><div class="flex-between rate-combos"><span class="text-dim">잔여 번호 조합 수</span><b class="text-gold">'+comb(remain.length,6).toLocaleString('ko-KR')+'개</b></div><p class="text-green">'+(remain.join(', ')||'없음')+'</p><div class="omr-grid rate-omr">'+numbers+'</div></div><div class="flex-between flex-wrap gap4 mt10 mb6"><b class="text-gold">1~'+RULE_COUNT+'번 조건별 검증 및 실제 적용</b><small class="text-dim">회차별 성적 (적중/적용)</small></div>'+(incomplete?'<p class="text-dim" style="font-size:11px">선택 기간 중 '+incomplete+'회 당첨번호 자료 부족</p>':'')+'<div class="rate-nav"><span class="rate-range">'+(round-span)+'~'+(round-1)+'회 · 총 '+span+'회</span><div class="rate-nav-controls"><button type="button" class="btn btn-outline btn-sm" data-rate-edge="first" aria-label="첫 회차로 이동">◀ 처음</button><input type="range" min="0" max="1" value="0" step="1" data-rate-slider aria-label="회차 가로 이동"><button type="button" class="btn btn-outline btn-sm" data-rate-edge="last" aria-label="최신 회차로 이동">최신 ▶</button></div></div><div class="rate-scroll" tabindex="0" aria-label="회차별 평가율 표, 좌우 스크롤"><table class="rate-table"><thead><tr><th class="rate-left">조건</th>'+headers+'<th scope="col" class="rate-right rate-pct">직전 '+span+'회<br>검증률</th>'+'<th class="rate-right rate-num">'+round+(currentDraw?.bonus?'회 제외수·판정':'회 제외수')+(evaluated?'<br><small>'+rate.trim().slice(1,-1)+' · '+currentHits+'/'+evaluated+'</small>':'')+'</th><th class="rate-right rate-state">'+round+'회 적용 상태</th></tr></thead><tbody>'+normalRows.join('')+'</tbody>'+discardSection+'</table></div>';
 }
 let selectedExclusionRound=null;
 function candidateRows(value,verdict,condition){
@@ -11373,7 +11481,7 @@ function renderExclusionBasis(ratesOnly=false){
   const select=box.querySelector('select'),table=select.nextElementSibling;
   select.add(new Option(next+'회 · 다음 회차',next));
   for(const round of rounds) select.add(new Option(round+'회',round));
-  const labels=['대상 회차 자릿수 합','직전 회차 본번호 합의 자릿수 합','X표 중앙 · 4회 전 네 번째 번호','직전 회차 첫 번호 + 보너스 (45 초과 시 45 빼기)','4회 전 첫 번호 (임시 기준)','직전 회차 첫 번호 − 2회 전 보너스','10회 전 네 번째 번호','연속 점멸 교차수','연속 이월수','보너스 거울수','직전 최대 본번호 − 최소 본번호','직전 보너스 번호','46 − 직전 최대 본번호','직전 4번째 − 3번째 본번호','직전 6번째 본번호','직전 5번째 − 4번째 본번호','46 − 직전 3번째 본번호','46 − 직전 4번째 본번호','직전 5번째 본번호',...EXTRA_EXCLUSION_RULES.map(rule=>extraRuleText(rule,null,null)),...ROUND_NUMBER_RULES.map(([label])=>label)];
+  const labels=['대상 회차 자릿수 합','직전 회차 본번호 합의 자릿수 합','X표 중앙 · 4회 전 네 번째 번호','직전 회차 첫 번호 + 보너스 (45 초과 시 45 빼기)','4회 전 첫 번호 (임시 기준)','직전 회차 첫 번호 − 2회 전 보너스','10회 전 네 번째 번호','연속 점멸 교차수','연속 이월수','보너스 거울수','직전 최대 본번호 − 최소 본번호','직전 보너스 번호','46 − 직전 최대 본번호','직전 4번째 − 3번째 본번호','직전 6번째 본번호','직전 5번째 − 4번째 본번호','46 − 직전 3번째 본번호','46 − 직전 4번째 본번호','직전 5번째 본번호',...EXTRA_EXCLUSION_RULES.map(rule=>extraRuleText(rule,null,null)),...ROUND_NUMBER_RULES.map(([label])=>label),...NEW_EXCLUSION_RULES.map(rule=>extraRuleText(rule,null,null))];
   select.value=String(records.has(selectedExclusionRound)?selectedExclusionRound:next);
   function rememberRound(){selectedExclusionRound=Number(select.value)===next?null:Number(select.value);}
   if(ratesOnly){
@@ -11396,8 +11504,9 @@ function renderExclusionBasis(ratesOnly=false){
     const round=Number(select.value), draw=records.get(round);
     const values=exclusionValues(round,records);
     const reasons=exclusionReasons(round,records,values);
+    const badgeStats=periodRuleStats(round,LEVELS[exclusionLevel].span,exclusionTimeline(records));
     const rows=values.map((v,i)=>{
-      const condition=(i+1)+'. '+labels[i]+'<div class="text-dim" style="margin:4px 0 8px;font-size:12px">계산 근거 · '+reasons[i]+'</div>';
+      const condition=(i+1)+'번'+perfectRuleBadge(badgeStats[i])+' · '+labels[i]+'<div class="text-dim" style="margin:4px 0 8px;font-size:12px">계산 근거 · '+reasons[i]+'</div>';
       const diagram=i<7 && (v!=null || (i===2 && round>4)) ? '<tr><td colspan="3">'+exclusionDiagram(i,round,records,values)+'</td></tr>' : '';
       const validation=draw?.bonus?exclusionDisplayVerdict(v,draw):'판정 대기';
       return candidateRows(v,validation,condition)+diagram;
