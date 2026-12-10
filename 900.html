@@ -2317,5 +2317,69 @@ setTimeframe(defaultTimeframe);
   const refresh=()=>Promise.allSettled([currencies(),oil()]);
   refresh();
   setInterval(()=>{if(!document.hidden)refresh()},3600000);})();
-</script></body>
+</script><script>
+(() => {
+  const context = document.modelContext || navigator.modelContext;
+  if (!context?.registerTool) return;
+  const intervals = Object.keys(TF_LABELS);
+  function register(name, description, properties, execute) {
+    Promise.resolve(context.registerTool({
+      name, description, inputSchema: {type:'object', properties, additionalProperties:false},
+      annotations: {readOnlyHint:true}, execute
+    })).catch(error => console.warn(name, error));
+  }
+
+  register('read_market_snapshot', 'Read the selected Bybit linear contract. Times are Unix milliseconds. Candle and indicators use closed bars only. Funding and OI are current ticker values.', {
+    interval: {type:'string', enum:intervals, description:'Minutes or D. Defaults to the displayed chart interval.'}
+  }, async ({interval = currentTimeframe} = {}) => {
+    if (!intervals.includes(interval)) return {error:'Unsupported interval'};
+    const symbol = currentSymbol;
+    const cutoff = Date.now();
+    const duration = (interval === 'D' ? 1440 : Number(interval)) * 60000;
+    const period = TF_TO_RATIO_PERIOD[interval];
+    const [bars, ticker, ratios] = await Promise.allSettled([
+      fetchTimeframeCandles(symbol, interval, 200),
+      fetchFundingInfo(symbol),
+      fetchLongShortRatio(symbol, period, 1)
+    ]);
+    const result = {symbol, interval, cutoffMs:cutoff, retrievedMs:Date.now(),
+      closedBar:null, indicators:null, ticker:ticker.value || null, accountRatio:null, errors:[]};
+    const candles = (bars.value || []).filter(bar => bar.x + duration <= cutoff);
+    const last = candles.at(-1);
+    if (last && candles.every(bar => Object.values(bar).every(Number.isFinite))) {
+      const closes = candles.map(bar => bar.c);
+      const middle = calcSMA(closes,20);
+      const bb = calcBollinger(closes,middle);
+      const macd = calcMACD(closes);
+      result.closedBar = {startMs:last.x, endExclusiveMs:last.x + duration,
+        open:last.o, high:last.h, low:last.l, close:last.c, volume:last.v};
+      result.indicators = {barsUsed:candles.length, ema7:calcEMA(closes,7).at(-1),
+        ema14:calcEMA(closes,14).at(-1), ema28:calcEMA(closes,28).at(-1),
+        rsi14:calcRSI(closes).at(-1), macd12_26_9:macd.macdLine.at(-1),
+        signal:macd.signalLine.at(-1), histogram:macd.histogram.at(-1),
+        bb20_2:{upper:bb.upper.at(-1), middle:middle.at(-1), lower:bb.lower.at(-1)}};
+    } else result.errors.push('Closed candles unavailable');
+    if (!result.ticker) result.errors.push('Ticker unavailable');
+    const row = ratios.value?.at(-1);
+    if (row && Number.isFinite(parseFloat(row.buyRatio)) && Number.isFinite(parseFloat(row.sellRatio))) {
+      const long = Number(row.buyRatio), short = Number(row.sellRatio);
+      result.accountRatio = {period, timestampMs:Number(row.timestamp), long, short,
+        longShortRatio:short > 0 ? long / short : null};
+    } else result.errors.push('Account ratio unavailable');
+    return JSON.parse(JSON.stringify(result));
+  });
+
+  register('read_page_position', 'Read the position entered in this calculator tab. These are user inputs, independent of any exchange account.', {}, () => {
+    const result = {symbol:currentSymbol, direction};
+    if (direction === 'none') return result;
+    for (const [field,id] of Object.entries({entryUSDT:'entryPrice', targetUSDT:'priceInput',
+      leverage:'leverage', quantity:'positionQty', marginKRW:'margin', totalFundsKRW:'totalFunds'})) {
+      const value = parseFloat(document.getElementById(id).value);
+      result[field] = Number.isFinite(value) ? value : null;
+    }
+    return result;
+  });
+})();
+</script>
+</body>
 </html>
