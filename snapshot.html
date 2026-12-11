@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bybit 시장·포지션 스냅샷</title>
+<style>body{font:16px/1.6 system-ui;max-width:52rem;margin:2rem auto;padding:0 1rem}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<h1>Bybit 시장·포지션 스냅샷</h1>
+<p>링크 생성 시점의 기록입니다. 시간봉별 거래량은 해당 확정봉 기준이며 펀딩비와 계정 점유율은 소수 단위입니다.</p>
+<pre id="values"></pre>
+<script>
+function showSnapshot() {
+  const data = new URLSearchParams(location.hash.slice(1));
+  document.getElementById('values').textContent = data.has('snapshotUTC')
+    ? Array.from(data, ([key,value]) => key+' = '+value).join('\n')
+    : '스냅샷 값이 없습니다. # 뒤의 데이터까지 포함한 원본 링크를 사용하세요.';
+}
+showSnapshot();
+addEventListener('hashchange',showSnapshot);
+</script></html>
