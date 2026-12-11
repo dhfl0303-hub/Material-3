@@ -468,7 +468,7 @@
 .market-strip span{white-space:nowrap}.market-strip b{color:var(--text);font-variant-numeric:tabular-nums}
 #liveCandleBadge{position:absolute;pointer-events:none;z-index:1;background:#101114;border:1px solid #aab0b8;border-radius:6px;padding:3px 7px;text-align:right;color:#fff;font:600 12px/1.35 sans-serif;font-variant-numeric:tabular-nums}
 #liveCandleBadge{width:13ch;white-space:nowrap} #liveCandleBadge>*{display:block;height:17px;line-height:17px}
-#badgeMark{color:#ffa654}
+#badgeCursor{color:#ffa654}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/luxon@3.4.4/build/global/luxon.min.js"></script>
@@ -673,7 +673,7 @@
       </div>
       <div id="levelDistances" class="level-edge" aria-label="현재가에서 설정가까지 거리"></div><div id="barInfo" style="font-size:12px;color:var(--sub)"></div><div id="levelsAbove" class="level-edge"></div><div class="chart-canvas-wrap">
         <canvas id="candleChart"></canvas>
-        <div id="liveCandleBadge" hidden title="표시가격 / 최근 체결가 / 봉 마감까지"><span id="badgeMark"></span><strong id="badgeLast"></strong><span id="badgeClock"></span></div><div class="chart-loading" id="chartLoading" style="display:none;">캔들 데이터 불러오는 중...</div>
+        <div id="liveCandleBadge" hidden title="커서 가격 / 최근 체결가 / 봉 마감까지"><span id="badgeCursor"></span><strong id="badgeLast"></strong><span id="badgeClock"></span></div><div class="chart-loading" id="chartLoading" style="display:none;">캔들 데이터 불러오는 중...</div>
       </div><div id="levelsBelow" class="level-edge"></div>
       <div class="indicator-label">거래량</div>
       <div class="indicator-canvas-wrap">
@@ -1803,8 +1803,9 @@ const liveCandleMarker={
     if(!bar || view.symbol!==currentSymbol || view.timeframe!==currentTimeframe || !a){badge.hidden=true;return;}
     const pointer=chart.badgePointer;
     if(!pointer){badge.hidden=true;return;}
-    const mark=document.getElementById('badgeMark');
-    mark.textContent=currentMarkPrice==null?'—':fmtPrice(currentMarkPrice);
+    const cursorPrice=chart.scales.y.getValueForPixel(pointer.y);
+    if(!Number.isFinite(cursorPrice)){badge.hidden=true;return;}
+    document.getElementById('badgeCursor').textContent=fmtPrice(cursorPrice);
     document.getElementById('badgeLast').textContent=fmtPrice(bar.c);
     badge.dataset.tf=view.timeframe;
     badge.dataset.symbol=view.symbol;
