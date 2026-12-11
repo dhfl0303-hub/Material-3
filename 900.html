@@ -687,11 +687,6 @@
       </div></details>
       
       <button type="button" class="analysis-btn" id="analysisBtn" onclick="generateAnalysisText()">📋 전체 타임프레임(1분·5분·15분·1시간·4시간·1일) 분석 텍스트 생성</button>
-      <button type="button" class="analysis-btn" id="shareSnapshot">ChatGPT 공유 링크 복사</button>
-      <small>6개 시간봉과 현재 포지션을 담습니다. 링크를 받은 사람은 입력한 금액도 볼 수 있습니다.</small>
-      <div id="shareStatus" role="status"></div>
-      <input id="shareUrl" aria-label="공유 링크" readonly hidden>
-
       <div class="analysis-box" id="analysisBox">
         <textarea id="analysisOutput" readonly></textarea>
         <button type="button" class="analysis-copy-btn" id="analysisCopyBtn" onclick="copyAnalysisText()">복사하기</button>
@@ -2325,20 +2320,21 @@ setTimeframe(defaultTimeframe);
 </script><script>
 (() => {
   const context = document.modelContext || navigator.modelContext;
-
+  if (!context?.registerTool) return;
   const intervals = Object.keys(TF_LABELS);
   function register(name, description, properties, execute) {
-    if (!context?.registerTool) return;
     Promise.resolve(context.registerTool({
       name, description, inputSchema: {type:'object', properties, additionalProperties:false},
       annotations: {readOnlyHint:true}, execute
     })).catch(error => console.warn(name, error));
   }
 
-  async function readMarket({interval = currentTimeframe} = {}, cutoff = Date.now()) {
+  register('read_market_snapshot', 'Read the selected Bybit linear contract. Times are Unix milliseconds. Candle and indicators use closed bars only. Funding and OI are current ticker values.', {
+    interval: {type:'string', enum:intervals, description:'Minutes or D. Defaults to the displayed chart interval.'}
+  }, async ({interval = currentTimeframe} = {}) => {
     if (!intervals.includes(interval)) return {error:'Unsupported interval'};
     const symbol = currentSymbol;
-
+    const cutoff = Date.now();
     const duration = (interval === 'D' ? 1440 : Number(interval)) * 60000;
     const period = TF_TO_RATIO_PERIOD[interval];
     const [bars, ticker, ratios] = await Promise.allSettled([
@@ -2371,9 +2367,9 @@ setTimeframe(defaultTimeframe);
         longShortRatio:short > 0 ? long / short : null};
     } else result.errors.push('Account ratio unavailable');
     return JSON.parse(JSON.stringify(result));
-  }
+  });
 
-  function readPosition() {
+  register('read_page_position', 'Read the position entered in this calculator tab. These are user inputs, independent of any exchange account.', {}, () => {
     const result = {symbol:currentSymbol, direction};
     if (direction === 'none') return result;
     for (const [field,id] of Object.entries({entryUSDT:'entryPrice', targetUSDT:'priceInput',
@@ -2382,59 +2378,6 @@ setTimeframe(defaultTimeframe);
       result[field] = Number.isFinite(value) ? value : null;
     }
     return result;
-  }
-  register('read_market_snapshot', 'Read the selected Bybit linear contract. Times are Unix milliseconds. Candle and indicators use closed bars only. Funding and OI are current ticker values.', {
-    interval: {type:'string', enum:intervals, description:'Minutes or D. Defaults to the displayed chart interval.'}
-  }, input => readMarket(input));
-  register('read_page_position', 'Read the position entered in this calculator tab. These are user inputs, independent of any exchange account.', {}, readPosition);
-
-  const button = document.getElementById('shareSnapshot');
-  button.addEventListener('click', async () => {
-    const status = document.getElementById('shareStatus');
-    const field = document.getElementById('shareUrl');
-    const at = Date.now();
-    const position = readPosition();
-    button.disabled = true;
-    field.hidden = true;
-    field.value = '';
-    status.textContent = '확정봉과 지표 조회 중…';
-    try {
-      const frames = await Promise.all(intervals.map(interval => readMarket({interval}, at)));
-      if (frames.some(frame => !frame.closedBar || !frame.ticker || !frame.accountRatio ||
-          frame.closedBar.endExclusiveMs !== Math.floor(at / ((frame.interval === 'D' ? 1440 : Number(frame.interval))*60000)) *
-          ((frame.interval === 'D' ? 1440 : Number(frame.interval))*60000))) {
-        throw Error('일부 최신 데이터가 없어 링크를 만들지 못했습니다. 다시 시도해 주세요.');
-      }
-      const url = new URL('snapshot.html', location.href);
-      const data = new URLSearchParams({snapshotUTC:new Date(at).toISOString(), ...position});
-      const put = (key,value) => data.set(key, value == null ? 'NA' : String(value));
-      for (const [key,value] of Object.entries(frames[0].ticker)) put(key,value);
-      for (const f of frames) {
-        const prefix = f.interval === 'D' ? '1d_' : f.interval+'m_';
-        const {bb20_2,...indicators} = f.indicators;
-        const values = {...f.closedBar,...indicators,bbUpper:bb20_2.upper,bbMiddle:bb20_2.middle,
-          bbLower:bb20_2.lower,ratioPeriod:f.accountRatio.period,ratioTimeMs:f.accountRatio.timestampMs,
-          longShare:f.accountRatio.long,shortShare:f.accountRatio.short,longShortRatio:f.accountRatio.longShortRatio};
-        if (!data.has('columns')) data.set('columns', Object.keys(values).join(','));
-        data.set(prefix.slice(0,-1), Object.values(values).map(value =>
-          typeof value === 'number' ? Number(value.toPrecision(13)) : value ?? 'NA').join(','));
-
-      }
-      url.hash = data.toString().replaceAll('%2C', ',');
-      field.value = url.href;
-      try {
-        await navigator.clipboard.writeText(url.href);
-        status.textContent = '공유 링크를 복사했습니다. ChatGPT에 그대로 붙여 넣으세요.';
-      } catch {
-        field.hidden = false;
-        field.select();
-        status.textContent = '아래 링크를 복사해 주세요.';
-      }
-    } catch (error) {
-      status.textContent = error.message;
-    } finally {
-      button.disabled = false;
-    }
   });
 })();
 </script>
