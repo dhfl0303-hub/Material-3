@@ -467,7 +467,7 @@
 .market-strip{display:flex;align-items:center;flex-wrap:wrap;gap:5px 14px;font-size:12px;color:var(--sub)}
 .market-strip span{white-space:nowrap}.market-strip b{color:var(--text);font-variant-numeric:tabular-nums}
 #liveCandleBadge{position:absolute;pointer-events:none;z-index:1;background:#101114;border:1px solid #aab0b8;border-radius:6px;padding:3px 7px;text-align:right;color:#fff;font:600 12px/1.35 sans-serif;font-variant-numeric:tabular-nums}
-#liveCandleBadge{right:0;width:13ch;white-space:nowrap} #liveCandleBadge>*{display:block;height:17px;line-height:17px}
+#liveCandleBadge{width:13ch;white-space:nowrap} #liveCandleBadge>*{display:block;height:17px;line-height:17px}
 #badgeMark{color:#ffa654}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
@@ -1660,6 +1660,7 @@ const crosshair={
       if(!area || !lastChartSnapshot) return;
       const px=(event.clientX-rect.left)*chart.width/rect.width;
       const py=(event.clientY-rect.top)*chart.height/rect.height;
+      chart.badgePointer=px>=area.left && px<=area.right && py>=area.top && py<=area.bottom ? {x:px,y:py} : null;
       const time=chart.scales.x.getValueForPixel(px);
       const bars=lastChartSnapshot.candles;
       const nearest=bars.reduce((a,b)=>Math.abs(a.x-time)<Math.abs(b.x-time)?a:b);
@@ -1670,7 +1671,7 @@ const crosshair={
     function redraw(){
       linkedCharts().forEach(chart=>chart.draw());
     }
-    function leave(e){if(e.pointerType==='mouse'){selectedBar=null;redraw();}}
+    function leave(e){chart.badgePointer=null;if(e.pointerType==='mouse') selectedBar=null;redraw();}
     chart.canvas.addEventListener('pointermove',select);
     chart.canvas.addEventListener('pointerdown',select);
     chart.canvas.addEventListener('pointerleave',leave);
@@ -1800,8 +1801,8 @@ const liveCandleMarker={
     const badge=document.getElementById('liveCandleBadge'), view=lastChartSnapshot;
     const bar=view?.candles.at(-1), a=chart.chartArea;
     if(!bar || view.symbol!==currentSymbol || view.timeframe!==currentTimeframe || !a){badge.hidden=true;return;}
-    const px=chart.scales.x.getPixelForValue(bar.x), py=chart.scales.y.getPixelForValue(bar.c);
-    if(px<a.left || px>a.right || py<a.top || py>a.bottom){badge.hidden=true;return;}
+    const pointer=chart.badgePointer;
+    if(!pointer){badge.hidden=true;return;}
     const mark=document.getElementById('badgeMark');
     mark.textContent=currentMarkPrice==null?'—':fmtPrice(currentMarkPrice);
     document.getElementById('badgeLast').textContent=fmtPrice(bar.c);
@@ -1809,11 +1810,11 @@ const liveCandleMarker={
     badge.dataset.symbol=view.symbol;
     badge.hidden=false;
     updateBadgeClock();
-    badge.style.top=Math.round((a.top+a.bottom-badge.offsetHeight)/2)+'px';
-    const endX=Math.min(a.right,chart.width-badge.offsetWidth);
-    if(endX>px){
-      const ctx=chart.ctx;ctx.save();ctx.strokeStyle='#cbd0d7';ctx.lineWidth=1;ctx.setLineDash([4,4]);
-      ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(endX,py);ctx.stroke();ctx.restore();    }
+    const width=badge.offsetWidth, height=badge.offsetHeight, gap=12;
+    const left=pointer.x+gap+width<=chart.width ? pointer.x+gap : pointer.x-gap-width;
+    const top=pointer.y+gap+height<=a.bottom ? pointer.y+gap : pointer.y-gap-height;
+    badge.style.left=Math.round(Math.max(0,Math.min(chart.width-width,left)))+'px';
+    badge.style.top=Math.round(Math.max(a.top,Math.min(a.bottom-height,top)))+'px';
   }
 };
 setInterval(updateBadgeClock, 1000);
@@ -1943,6 +1944,7 @@ function renderAllCharts(candles){
     options: {
       responsive: true, maintainAspectRatio: false, animation: false, events: ['click'],
       plugins: {
+        tooltip: {enabled:false},
         legend: {
           labels: {
             color: tickColor, boxWidth: 10, font: { size: 10 },
