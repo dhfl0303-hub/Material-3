@@ -215,12 +215,13 @@ p{margin-bottom:6px;line-height:1.6}
 .gen-prize[data-prize="5등"]{color:#fff}
 @media(max-width:680px){#genResultBody .result-row{grid-template-columns:max-content minmax(0,1fr)}#genResultBody .result-meta{grid-column:1/-1}#genResultBody .gen-amount{grid-column:1/-1;padding:0}}
 .gen-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;align-items:end}.gen-controls label{display:grid;gap:2px;font-size:12px}.gen-controls select,.gen-controls button{width:100%;min-width:0;box-sizing:border-box;height:32px;padding-block:2px}
-.gen-strategy-card #strategyList{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto;align-content:start;flex:1 0 auto;gap:8px;width:100%;align-content:center;margin-inline:0}
+.gen-strategy-card #strategyList{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto;align-content:start;flex:1 0 auto;gap:8px;width:100%;align-content:center;margin-inline:0}
 .gen-strategy-card .strategy-btn{position:relative;box-sizing:border-box;height:auto;min-width:0;width:100%;aspect-ratio:1;border-radius:18px;justify-content:center;align-items:center;text-align:center;padding:10px}
 .gen-strategy-card .strategy-btn>.text-gold{position:absolute;right:9px;top:6px}
 .gen-controls>button{grid-column:1/-1}
 #genLevelTitle{display:block;font-size:12px;margin-bottom:2px}#genLevel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}#genLevel button{padding-inline:0;white-space:nowrap;font-size:12px}
 .gen-draw-line{white-space:nowrap;overflow-x:auto;font-size:clamp(12px,1.85vw,16px)}
+ .gen-remaining-count{color:var(--gold);font-weight:800;white-space:nowrap;margin-left:auto;font-variant-numeric:tabular-nums}.gen-draw-line{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;white-space:normal;overflow-x:visible}.gen-draw-line .gen-draw-text{min-width:0}
  .gen-round-field{font-size:12px}.gen-round-field details{position:relative;margin-top:2px}.gen-round-field summary{cursor:pointer;display:flex;align-items:center;height:32px;box-sizing:border-box;padding:0 9px;border:1px solid var(--border);border-radius:6px;background:var(--bg)}.gen-round-field #genRound{position:absolute;z-index:15;top:100%;left:0;width:100%;height:190px;padding:3px;background:var(--bg);overflow-y:auto}.gen-round-field option{padding:4px}
 </style>
 </head>
@@ -247,8 +248,8 @@ p{margin-bottom:6px;line-height:1.6}
 </div>
 <div class="tabs">
   <button class="tab" onclick="switchTab('stats')" aria-label="통계"><span class="tab-spaced">통     계</span></button>
-  <button class="tab" onclick="switchTab('generate')" aria-label="생성"><span class="tab-spaced">생     성</span></button>
-  <button class="tab active" onclick="switchTab('history')">당첨히스토리</button>
+  <button class="tab active" onclick="switchTab('generate')" aria-label="생성"><span class="tab-spaced">생     성</span></button>
+  <button class="tab" onclick="switchTab('history')">당첨히스토리</button>
   <button class="tab" onclick="switchTab('analyze')">제외수 분석</button>
   <button class="tab" onclick="switchTab('rates')">제외수 적중률</button>
   <button class="tab" onclick="switchTab('indicator')">보조지표</button>
@@ -311,10 +312,10 @@ p{margin-bottom:6px;line-height:1.6}
 </div>
 
 <!-- ═══════════ 탭2: 번호생성 ═══════════ -->
-<div id="tab-generate" class="hidden">
+<div id="tab-generate" class="">
   <div class="gen-layout">
   <div class="card"><div class="gen-controls"><div class="gen-round-field"><span>생성 회차</span><details id="genRoundMenu"><summary aria-label="생성 회차 선택"></summary><select size="8" aria-label="생성 회차 목록" id="genRound"></select></details></div><div><span id="genLevelTitle">제외수 기준</span><div id="genLevel" role="group" aria-labelledby="genLevelTitle"></div></div><button class="btn btn-primary" onclick="generateNumbers()">🎲 5세트 생성</button></div><div id="genExclusions" class="mt8"></div></div>
-  <div class="card gen-strategy-card"><div class="card-title">🧮 번호 생성 전략</div><div id="strategyList"><button class="strategy-btn active" onclick="selStrat='balanced';renderStrategies()"><div><div class="name">균형 분포</div></div><span class="text-gold">✓</span> </button><button class="strategy-btn" onclick="selStrat='antiPop';renderStrategies()"><div><div class="name">인기번호 회피</div></div> </button><button class="strategy-btn" onclick="selStrat='poisson';renderStrategies()"><div><div class="name">저빈도 가중</div></div> </button><button class="strategy-btn" onclick="selStrat='gap';renderStrategies()"><div><div class="name">갭 분석</div></div> </button></div></div>
+  <div class="card gen-strategy-card"><div class="card-title">🧮 번호 생성 전략</div><div id="strategyList"><button class="strategy-btn active" onclick="selStrat='balanced';renderStrategies()"><div><div class="name">균형 분포</div></div><span class="text-gold">✓</span> </button></div></div>
   </div>
   <div id="genResults" class="hidden"><div class="card"><div class="card-title" id="genResultTitle"></div><div id="genResultBody"></div></div></div>
 
@@ -324,7 +325,7 @@ p{margin-bottom:6px;line-height:1.6}
 </div>
 
 <!-- ═══════════ 탭3: 이력 ═══════════ -->
-<div id="tab-history" class="">
+<div id="tab-history" class="hidden">
   <div id="hist-draws">
     <div class="card">
       <div class="card-title">📋 당첨히스토리</div>
@@ -10354,7 +10355,7 @@ async function initApp(){
   document.getElementById('loadingOverlay').classList.add('hidden');
   updateStatusBar();
   renderStrategies();
-  switchTab(history.state?.lottoTab || 'rates');
+  switchTab('generate');
   ensureProfileOptions();
 }
 
@@ -10388,7 +10389,7 @@ function updateStatusBar(){
 }
 
 /* ===== 탭 전환 ===== */
-let curTab='stats', curSub='freq', curIndSub='macd';
+let curTab='generate', curSub='freq', curIndSub='macd';
 let analysisUnlocked=false;
 function renderAnalysisLock(box){
   box.innerHTML='<form><label>제외수 분석 비밀번호 <input required type="password" inputmode="numeric" autocomplete="off"></label> <button type="submit" class="btn btn-outline">열기</button><div role="status"></div></form>';
@@ -10544,7 +10545,7 @@ function getGenerationDraws(targetRound){
   return DRAWS.filter(draw=>draw.round<targetRound);
 }
 
-const strategies=[{id:'balanced',name:'균형 분포',desc:'구간 편중을 줄인 형태 분산'},{id:'antiPop',name:'인기번호 회피',desc:'32~45를 늘려 타인과의 조합 중복 가능성 완화'},{id:'poisson',name:'저빈도 가중',desc:'선택 기간의 기대 출현 대비 저빈도 번호 가중'},{id:'gap',name:'갭 분석',desc:'최근 미출현 번호 우선 — 평균회귀 관점'}];
+const strategies=[{id:'balanced',name:'균형 분포',desc:'구간 편중을 줄인 형태 분산'}];
 let selStrat='balanced';
 function renderStrategies(){document.getElementById('strategyList').innerHTML=strategies.map(s=>'<button class="strategy-btn'+(s.id===selStrat?' active':'')+'" onclick="selStrat=\''+s.id+'\';renderStrategies()"><div><div class="name">'+s.name+'</div></div>'+(s.id===selStrat?'<span class="text-gold">✓</span>':'')+' </button>').join('')}
 
@@ -10562,27 +10563,8 @@ function balancedPick(draws,pool){
   const picked=zones.flatMap(([low,high],i)=>sampleNumbers(pool.filter(n=>low<=n&&n<=high),i===doubleZone?2:1));
   return picked.concat(sampleNumbers(pool.filter(n=>!picked.includes(n)),6-picked.length));
 }
-function antiPopPick(draws,pool){
-  const popular=[7,3,11,13,17,21,1,5];
-  const picks=sampleNumbers(pool.filter(n=>n>=32),3).concat(sampleNumbers(pool.filter(n=>n<32&&!popular.includes(n)),3));
-  return picks.concat(sampleNumbers(pool.filter(n=>!picks.includes(n)),6-picks.length));
-}
-function poissonPick(drawObjects,pool){
-  const freq=new Array(N+1).fill(0),exp=(drawObjects.length*PICK)/N;
-  drawObjects.forEach(d=>d.nums.forEach(n=>freq[n]++));
-  const w=[];for(const i of pool)w.push({n:i,w:Math.max(.1,exp-freq[i]+5)});
-  const r=[],u=new Set();
-  while(r.length<PICK){const eligible=w.filter(x=>!u.has(x.n));const tw=eligible.reduce((s,x)=>s+x.w,0);let rr=Math.random()*tw;for(const x of eligible){rr-=x.w;if(rr<=0){r.push(x.n);u.add(x.n);break}}}
-  return r.sort((a,b)=>a-b);
-}
-function gapPick(draws,pool){
-  const recent=new Set(draws.slice(-15).flatMap(d=>d.nums));
-  const absent=pool.filter(n=>!recent.has(n));
-  const picked=sampleNumbers(absent.length>=3?absent:pool,3);
-  return picked.concat(sampleNumbers(pool.filter(n=>!picked.includes(n)),3));
-}
-const genFns={balanced:balancedPick,antiPop:antiPopPick,poisson:poissonPick,gap:gapPick};
-const stratNames={balanced:'균형 분포',antiPop:'인기번호 회피',poisson:'저빈도 가중',gap:'갭 분석'};
+const genFns={balanced:balancedPick};
+const stratNames={balanced:'균형 분포'};
 // Six-number draws are indexed by their combinatorial number-system rank.
 // Once three matches are fixed, all completions using smaller numbers are consecutive.
 const totalPossibleDraws = 8145060;
@@ -10654,6 +10636,23 @@ document.addEventListener('pointerdown',event=>{
   const menu=document.getElementById('genRoundMenu');
   if(menu?.open && !menu.contains(event.target))menu.open=false;
 });
+// Cache automatic remaining counts for all rounds, separately for each exclusion level.
+let generationRoundCountCache={signature:'',levels:new Map()};
+function generationRoundCounts(records,rounds,next){
+  const signature=JSON.stringify([...records].map(([r,d])=>[r,d.nums,d.bonus]));
+  if(generationRoundCountCache.signature!==signature){
+    generationRoundCountCache={signature,levels:new Map()};
+  }
+  if(!generationRoundCountCache.levels.has(exclusionLevel)){
+    const counts=new Map();
+    for(const r of [next,...rounds])counts.set(r,N-omrExclusionRules(r,records).size);
+    generationRoundCountCache.levels.set(exclusionLevel,counts);
+  }
+  return generationRoundCountCache.levels.get(exclusionLevel);
+}
+function generationRoundLabel(r,count,next){
+  return r+'회 · 잔여 '+count+'개'+(r===next?' (다음)':'');
+}
 function renderGenerationExclusions(){
   const box=document.getElementById('genExclusions'),records=exclusionRecords();
   if(!records.size){box.textContent='제외수 자료 없음';return;}
@@ -10669,12 +10668,12 @@ function renderGenerationExclusions(){
   const shownRound=hasResult?round:round-1;
   const draw=records.get(shownRound);
   const numbers=draw?draw.nums.join(' · ')+' (보너스 '+(draw.bonus??'미확인')+')':'자료 없음';
-  const drawLine='<div class="mb6 gen-draw-line">'+(hasResult?'':'직전 ')+shownRound+'회 당첨번호 · '+numbers+'</div>';
+  const drawLine='<div class="mb6 gen-draw-line"><span class="gen-draw-text">'+(hasResult?'':'직전 ')+shownRound+'회 당첨번호 · '+numbers+'</span><span class="gen-remaining-count" aria-live="polite">잔여 '+(N-excluded.size)+'개</span></div>';
   box.innerHTML=drawLine+'<div class="omr-grid gen-number-grid">'+buttons+'</div>';
   const select=document.getElementById('genRound');
   select.replaceChildren();
-  select.add(new Option(next+'회 · 다음 회차',next));
-  for(const r of rounds)select.add(new Option(r+'회',r));
+  const counts=generationRoundCounts(records,rounds,next);
+  for(const r of [next,...rounds])select.add(new Option(generationRoundLabel(r,r===round?N-excluded.size:counts.get(r),next),r));
   select.value=String(round);
   const menu=document.getElementById('genRoundMenu'),trigger=menu.querySelector('summary');
   trigger.textContent=select.selectedOptions[0].textContent+' ▾';
@@ -10705,7 +10704,11 @@ function renderGenerationExclusions(){
     if(!btn)return;
     const n=Number(btn.dataset.num);
     if(generationOverrides.has(n))generationOverrides.delete(n);else generationOverrides.add(n);
-    const removed=generationExcluded(round,records).has(n);
+    const currentExcluded=generationExcluded(round,records);
+    const removed=currentExcluded.has(n);
+    box.querySelector('.gen-remaining-count').textContent='잔여 '+(N-currentExcluded.size)+'개';
+    select.selectedOptions[0].textContent=generationRoundLabel(round,N-currentExcluded.size,next);
+    trigger.textContent=select.selectedOptions[0].textContent+' ▾';
     btn.setAttribute('aria-pressed',String(removed));
     btn.classList.toggle('excluded',removed);
     document.getElementById('genResults').classList.add('hidden');
