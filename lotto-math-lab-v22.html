@@ -10633,10 +10633,12 @@ function renderGenerationExclusions(){
     const removed=excluded.has(n);
     return '<button type="button" class="omr-cell'+(removed?' excluded':'')+'" data-num="'+n+'" aria-label="'+n+'번 제외" aria-pressed="'+removed+'">'+n+'</button>';
   }).join('');
-  const prior=records.get(round-1);
-  const priorNumbers=prior?prior.nums.join(' · ')+' (보너스 '+(prior.bonus??'미확인')+')':'자료 없음';
-  const previousLine='<div class="mb6">직전 '+(round-1)+'회 당첨번호 · '+priorNumbers+'</div>';
-  box.innerHTML=previousLine+'<div class="text-dim mb6">'+round+'회 번호 선택 · <b class="text-gold">'+level.label+'</b> · 빨간 번호는 제외</div><div class="omr-grid gen-number-grid">'+buttons+'</div>';
+  const hasResult=records.has(round);
+  const shownRound=hasResult?round:round-1;
+  const draw=records.get(shownRound);
+  const numbers=draw?draw.nums.join(' · ')+' (보너스 '+(draw.bonus??'미확인')+')':'자료 없음';
+  const drawLine='<div class="mb6">'+(hasResult?'':'직전 ')+shownRound+'회 당첨번호 · '+numbers+'</div>';
+  box.innerHTML=drawLine+'<div class="text-dim mb6">'+round+'회 번호 선택 · <b class="text-gold">'+level.label+'</b> · 빨간 번호는 제외</div><div class="omr-grid gen-number-grid">'+buttons+'</div>';
   box.onclick=event=>{
     const btn=event.target.closest('button[data-num]');
     if(!btn)return;
@@ -11417,6 +11419,12 @@ function recentExclusionRates(round,records,labels){
   const rules=omrExclusionRules(round,records,selection);
   const perfect=stats.filter(s=>s.hits===span).length,good=stats.filter(s=>s.hits===span-1).length;
   const remain=Array.from({length:45},(_,i)=>i+1).filter(n=>!rules.has(n));
+  const combinations=comb(remain.length,6);
+  let comboNote='';
+  if(combinations>=200)comboNote='참고 제외';
+  else if(combinations===84)comboNote='내 시뮬레이션 · 1~3등 집중 분포';
+  else if(combinations>=100)comboNote='내 시뮬레이션 · 5등 집중 분포';
+  const comboNotice=comboNote?'<p class="text-dim">조합 수 기준 · '+comboNote+'</p>':'';
   const levelButtons=LEVELS.map((l,i)=>'<button type="button" class="btn btn-outline rate-level '+(i===exclusionLevel?'active':'')+'" data-rate-level="'+i+'">'+l.label+'</button>').join('');
   const summary=[[`100% · ${span}/${span}`,perfect,'text-green'],[`${(100*(span-1)/span).toFixed(1).replace(/\.0$/,'')}% · ${span-1}/${span}`,good,'rate-warn'],['기타',RULE_COUNT-perfect-good,'']].map(([label,n,color])=>'<div class="stat"><div class="stat-label">'+label+'</div><div class="stat-val '+color+'">'+n+'개</div></div>').join('');
   const numbers=Array.from({length:45},(_,i)=>i+1).map(n=>'<div class="omr-cell '+(rules.has(n)?'excluded':'')+'" title="'+(rules.has(n)?'제외 · 조건 '+rules.get(n).join(', '):'잔여 번호')+'">'+n+'</div>').join('');
@@ -11481,7 +11489,7 @@ function recentExclusionRates(round,records,labels){
     ?'<p><b>'+round+'회 실제 적용 성적</b> · 본번호 '+currentDraw.nums.join(', ')+' + 보너스 '+(currentDraw.bonus??'미확인')+'<br>적용 '+applied+'개 · 적중 '+currentHits+'개 · 미적중 '+currentMisses+'개'+rate+'</p>'
     :'<p><b>'+round+'회</b> · 적용 예정 '+applied+'개</p>';
   const incomplete=Array.from({length:span},(_,j)=>round-span+j).filter(r=>!records.get(r)?.bonus).length;
-  return '<div class="card-title">제외수 기준 단계</div><div class="rate-levels mb8">'+levelButtons+'</div><div class="grid3 mb10">'+summary+'</div>'+currentSummary+'<div class="rate-overview"><div class="grid3"><div class="stat"><div class="stat-val">'+selection.active.filter(Boolean).length+'개</div><div class="stat-label">적용 조건</div></div><div class="stat"><div class="stat-val text-red">'+rules.size+'개</div><div class="stat-label">실제 제외수</div></div><div class="stat"><div class="stat-val text-green">'+remain.length+'개</div><div class="stat-label">잔여 번호</div></div></div><div class="flex-between rate-combos"><span class="text-dim">잔여 번호 조합 수</span><b class="text-gold">'+comb(remain.length,6).toLocaleString('ko-KR')+'개</b></div><p class="text-green">'+(remain.join(', ')||'없음')+'</p><div class="omr-grid rate-omr">'+numbers+'</div></div><div class="flex-between flex-wrap gap4 mt10 mb6"><b class="text-gold">1~'+RULE_COUNT+'번 조건별 검증 및 실제 적용</b><small class="text-dim">회차별 성적 (적중/적용)</small></div>'+(incomplete?'<p class="text-dim" style="font-size:11px">선택 기간 중 '+incomplete+'회 당첨번호 자료 부족</p>':'')+'<div class="rate-nav"><span class="rate-range">'+(round-span)+'~'+(round-1)+'회 · 총 '+span+'회</span><div class="rate-nav-controls"><button type="button" class="btn btn-outline btn-sm" data-rate-edge="first" aria-label="첫 회차로 이동">◀ 처음</button><input type="range" min="0" max="1" value="0" step="1" data-rate-slider aria-label="회차 가로 이동"><button type="button" class="btn btn-outline btn-sm" data-rate-edge="last" aria-label="최신 회차로 이동">최신 ▶</button></div></div><div class="rate-scroll" tabindex="0" aria-label="회차별 평가율 표, 좌우 스크롤"><table class="rate-table"><thead><tr><th class="rate-left">조건</th>'+headers+'<th scope="col" class="rate-right rate-pct">직전 '+span+'회<br>검증률</th>'+'<th class="rate-right rate-num">'+round+(currentDraw?.bonus?'회 제외수·판정':'회 제외수')+(evaluated?'<br><small>'+rate.trim().slice(1,-1)+' · '+currentHits+'/'+evaluated+'</small>':'')+'</th><th class="rate-right rate-state">'+round+'회 적용 상태</th></tr></thead><tbody>'+normalRows.join('')+'</tbody>'+discardSection+'</table></div>';
+  return '<div class="card-title">제외수 기준 단계</div><div class="rate-levels mb8">'+levelButtons+'</div><div class="grid3 mb10">'+summary+'</div>'+currentSummary+'<div class="rate-overview"><div class="grid3"><div class="stat"><div class="stat-val">'+selection.active.filter(Boolean).length+'개</div><div class="stat-label">적용 조건</div></div><div class="stat"><div class="stat-val text-red">'+rules.size+'개</div><div class="stat-label">실제 제외수</div></div><div class="stat"><div class="stat-val text-green">'+remain.length+'개</div><div class="stat-label">잔여 번호</div></div></div><div class="flex-between rate-combos"><span class="text-dim">잔여 번호 조합 수</span><b class="text-gold">'+combinations.toLocaleString('ko-KR')+'개</b></div>'+comboNotice+'<p class="text-green">'+(remain.join(', ')||'없음')+'</p><div class="omr-grid rate-omr">'+numbers+'</div></div><div class="flex-between flex-wrap gap4 mt10 mb6"><b class="text-gold">1~'+RULE_COUNT+'번 조건별 검증 및 실제 적용</b><small class="text-dim">회차별 성적 (적중/적용)</small></div>'+(incomplete?'<p class="text-dim" style="font-size:11px">선택 기간 중 '+incomplete+'회 당첨번호 자료 부족</p>':'')+'<div class="rate-nav"><span class="rate-range">'+(round-span)+'~'+(round-1)+'회 · 총 '+span+'회</span><div class="rate-nav-controls"><button type="button" class="btn btn-outline btn-sm" data-rate-edge="first" aria-label="첫 회차로 이동">◀ 처음</button><input type="range" min="0" max="1" value="0" step="1" data-rate-slider aria-label="회차 가로 이동"><button type="button" class="btn btn-outline btn-sm" data-rate-edge="last" aria-label="최신 회차로 이동">최신 ▶</button></div></div><div class="rate-scroll" tabindex="0" aria-label="회차별 평가율 표, 좌우 스크롤"><table class="rate-table"><thead><tr><th class="rate-left">조건</th>'+headers+'<th scope="col" class="rate-right rate-pct">직전 '+span+'회<br>검증률</th>'+'<th class="rate-right rate-num">'+round+(currentDraw?.bonus?'회 제외수·판정':'회 제외수')+(evaluated?'<br><small>'+rate.trim().slice(1,-1)+' · '+currentHits+'/'+evaluated+'</small>':'')+'</th><th class="rate-right rate-state">'+round+'회 적용 상태</th></tr></thead><tbody>'+normalRows.join('')+'</tbody>'+discardSection+'</table></div>';
 }
 let selectedExclusionRound=null;
 function candidateRows(value,verdict,condition){
