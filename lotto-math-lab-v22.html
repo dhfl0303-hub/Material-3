@@ -10499,8 +10499,11 @@ function renderBayes(){
 }
 
 /* ===== 생성 탭 ===== */
-function getGenerationDraws(){
-  return DRAWS;
+function generationRound(records){
+  return records.has(selectedExclusionRound)?selectedExclusionRound:Math.max(...records.keys())+1;
+}
+function getGenerationDraws(targetRound){
+  return DRAWS.filter(draw=>draw.round<targetRound);
 }
 
 const strategies=[{id:'balanced',name:'균형 분포',desc:'구간 편중을 줄인 형태 분산'},{id:'antiPop',name:'인기번호 회피',desc:'32~45를 늘려 타인과의 조합 중복 가능성 완화'},{id:'poisson',name:'저빈도 가중',desc:'선택 기간의 기대 출현 대비 저빈도 번호 가중'},{id:'gap',name:'갭 분석',desc:'최근 미출현 번호 우선 — 평균회귀 관점'}];
@@ -10595,7 +10598,7 @@ function generationExcluded(round,records){
 function renderGenerationExclusions(){
   const box=document.getElementById('genExclusions'),records=exclusionRecords();
   if(!records.size){box.textContent='제외수 자료 없음';return;}
-  const round=Math.max(...records.keys())+1,excluded=generationExcluded(round,records);
+  const round=generationRound(records),excluded=generationExcluded(round,records);
   const level=LEVELS[exclusionLevel];
   const buttons=Array.from({length:N},(_,i)=>{
     const n=i+1;
@@ -10617,13 +10620,12 @@ function renderGenerationExclusions(){
 
 function generateNumbers(){
 
-  const sourceDraws=getGenerationDraws();
+  const records=exclusionRecords();
+  const targetRound=generationRound(records);
+  const sourceDraws=getGenerationDraws(targetRound);
   if(!sourceDraws.length){alert('분석할 회차 데이터가 없습니다.');return;}
   const scoreDetails=calcScoreDetailsForDraws(sourceDraws);
   const count=+document.getElementById('genCount').value,fn=genFns[selStrat];
-  const records=exclusionRecords();
-  if(!records.size){alert('다음 회차 제외수를 계산할 기록이 없습니다.');return;}
-  const targetRound=Math.max(...records.keys())+1;
   const excluded=generationExcluded(targetRound,records);
   const pool=Array.from({length:N},(_,i)=>i+1).filter(n=>!excluded.has(n));
   if(pool.length<6){alert("제외수 적용 후 생성 가능한 번호가 6개 미만입니다.");return;}
@@ -10635,7 +10637,7 @@ function generateNumbers(){
   }
   generationSnapshot=generationRecord(targetRound);
   document.getElementById('genResults').classList.remove('hidden');
-  document.getElementById('genResultTitle').textContent='🎯 생성 결과 ('+stratNames[selStrat]+')';
+  document.getElementById('genResultTitle').textContent='🎯 '+targetRound+'회 생성 결과 ('+stratNames[selStrat]+')';
   document.getElementById('genResultBody').innerHTML=results.map((r,i)=>'<div class="result-row"><div class="flex-center gap4"><span class="result-index" style="font-size:10px;color:var(--textDim);width:20px">#'+(i+1)+'</span>'+r.nums.map(n=>renderBall(n)).join('')+'</div><div class="result-meta"><span>합:'+r.sum+'</span><span>홀짝:'+r.oe+'</span><span>균형:'+r.score+'</span></div></div>').join('');
   const odds=generationOdds(results.map(r=>r.nums),pool);
   document.getElementById('genResultBody').insertAdjacentHTML('afterbegin','<div class="info-box info-green">'+odds+'</div>');
@@ -11149,7 +11151,6 @@ function roundNumberRuleReason(rule,round){
   return round+'회 ('+digits.join('·')+') · '+label+' = '+raw+
     (raw===value?'':' → 1~45 순환 적용 = '+value);
 }
-const PREVIOUS_DRAW_RULE_COUNT=3;
 function extraOperand(spec,round,records){if(typeof spec==='number')return spec;const d=records.get(round-spec[0]);return spec[1]===6?d?.bonus??undefined:d?.nums[spec[1]];}
 function extraValue(rule,round,records){const [op,a,b]=rule,x=extraOperand(a,round,records),y=b===undefined?undefined:extraOperand(b,round,records);if(x==null||(op!=='pick'&&y==null))return undefined;if(op==='pick')return x;if(op==='avg')return Math.floor((x+y)/2);if(op==='sub')return x-y;return x+y>45?x+y-45:x+y;}
 function extraOperandLabel(spec,round,records){if(typeof spec==='number')return String(spec);const [lag,idx]=spec;const name=(round==null?(lag===1?'직전':lag+'회 전'):(round-lag)+'회')+' '+(idx===6?'보너스':(idx+1)+'번째 본번호');return round==null?name:name+' '+(extraOperand(spec,round,records)??'자료 부족');}
@@ -11296,11 +11297,15 @@ function exclusionRecords(){
 }
 
 // 통계 기간은 선택한 제외수 기준 단계의 검증 기간과 일치한다.
+const LEVELS=[10,15,20].map(span=>({span,label:span+'회 · 100%'}));
 let exclusionLevel=0;
-try { const saved=localStorage.getItem('lotto_exclusion_level');if(saved!==null&&/^[0-3]$/.test(saved))exclusionLevel=Number(saved); } catch(e){}
-const LEVELS=[{name:'기본',span:5,rate:90},{name:'1차 강화',span:10,rate:95},{name:'2차 강화',span:15,rate:100},{name:'3차 강화',span:20,rate:100}].map(level=>({...level,label:level.span+'회 · '+level.rate+(level.rate<100?'~100':'')+'%'}));
+try {
+  const saved=localStorage.getItem('lotto_exclusion_span');
+  const legacy=localStorage.getItem('lotto_exclusion_level');
+  const span=saved===null && (legacy==='2'||legacy==='3')?20:Number(saved);
+  exclusionLevel=Math.max(0,LEVELS.findIndex(level=>level.span===span));
+} catch(e){}
 const exclusionCache=new WeakMap();
-const DISCARD_SPAN=20;
 function ruleOutcome(value,draw){
   if(!draw||!draw.bonus)return '자료 부족';
   const v=exclusionVerdict(value,draw);
@@ -11308,32 +11313,14 @@ function ruleOutcome(value,draw){
 }
 function exclusionTimeline(records){
   if(exclusionCache.has(records))return exclusionCache.get(records);
-  const first=Math.min(...records.keys()),last=Math.max(...records.keys()),outcomes=new Map(),states=new Map();
-  const stopped=Array(RULE_COUNT).fill(null),resumed=Array(RULE_COUNT).fill(false),known=Array(RULE_COUNT).fill(false);
-  const discarded=Array(RULE_COUNT).fill(false);
-  for(let r=first;r<=last+1;r++){
-    // 적용 상태는 반드시 r회 이전 결과로 결정. 재개 신호는 해당 회차 1회에 우선한다.
-    states.set(r,stopped.map((v,i)=>({stopped:v,resumed:resumed[i],known:known[i],discarded:discarded[i]})));
-    const draw=records.get(r);if(!draw)continue;
-    const result=exclusionValues(r,records).map(v=>ruleOutcome(v,draw));
-    outcomes.set(r,result);
-    const recent=Array.from({length:DISCARD_SPAN},(_,j)=>outcomes.get(r-DISCARD_SPAN+1+j));
-    const stopWindow=recent.slice(-5);
-    for(let i=0;i<RULE_COUNT;i++){
-      const miss=stopWindow.filter(row=>row?.[i]==='미적중').length;
-      known[i]=stopWindow.every(row=>row?.[i]!=null&&row[i]!=='자료 부족'&&row[i]!=='보너스 미확인');
-      resumed[i]=false;
-      if(stopped[i]){if(result[i]==='미적중'){stopped[i]=null;resumed[i]=true;}}
-      else if(miss>=2){stopped[i]=r;}
-
-      if(recent.every(row=>row?.[i]!=null&&row[i]!=='자료 부족'&&row[i]!=='보너스 미확인')){
-        const hits=recent.filter(row=>row[i]==='적중').length;
-        if(hits*2<DISCARD_SPAN)discarded[i]=true;
-        if(hits*2>DISCARD_SPAN)discarded[i]=false;
-      }
-    }
+  const outcomes=new Map();
+  for(const [r,draw] of records){
+    const values=exclusionValues(r,records);
+    outcomes.set(r,values.map(value=>ruleOutcome(value,draw)));
   }
-  const t={outcomes,states};exclusionCache.set(records,t);return t;
+  const t={outcomes};
+  exclusionCache.set(records,t);
+  return t;
 }
 function perfectRuleBadge(stats){
   return stats.hits===stats.results.length ? ' <small class="rule-perfect" title="직전 '+stats.results.length+'회 모두 적중">100%</small>' : '';
@@ -11346,23 +11333,19 @@ function periodRuleStats(round,span,timeline){
   });
 }
 function exclusionSelection(round,records){
-  const t=exclusionTimeline(records),level=LEVELS[exclusionLevel],stats=periodRuleStats(round,level.span,t),values=exclusionValues(round,records),state=t.states.get(round)||[];
-  const status=stats.map((s,i)=>{
-    const a=state[i],valid=[].concat(values[i]).some(n=>Number.isInteger(n)&&n>=1&&n<=45);
-    if(a?.discarded)return '폐기';
-    if(i>=PREVIOUS_DRAW_RULE_COUNT&&a?.stopped)return '중단';
-    if(!valid)return values[i]==null?'자료 부족':Array.isArray(values[i])&&!values[i].length?'후보 없음':'범위 밖';
-    if(i<PREVIOUS_DRAW_RULE_COUNT){
-      const prior=t.outcomes.get(round-1)?.[i];
-      if(prior==='적중')return '적용';
-      if(prior==='미적중')return '직전 회차 미적중';
-      return '직전 회차 판정 없음';
+  const span=LEVELS[exclusionLevel].span;
+  const stats=periodRuleStats(round,span,exclusionTimeline(records));
+  const reasons=[];
+  const status=exclusionValues(round,records).map((value,i)=>{
+    if(stats[i].hits<span){
+      reasons[i]='직전 '+span+'회 중 '+stats[i].hits+'회 적중';
+      return '폐기';
     }
-    if(s.missing||!a?.known)return '보류';
-    if(s.rate<level.rate)return a.resumed?'재개·미통과':'미통과';
-    return a.resumed?'재개':'적용';
+    if([].concat(value).some(n=>Number.isInteger(n)&&n>=1&&n<=45))return '적용';
+    if(value==null)return '자료 부족';
+    return Array.isArray(value)&&!value.length?'후보 없음':'범위 밖';
   });
-  return {active:status.map(v=>v==='적용'||v==='재개'),status,stats};
+  return {active:status.map(v=>v==='적용'),status,reasons};
 }
 function evalColor(rate){return rate===100?'text-green':rate>=90?'rate-warn':'text-red';}
 function exclusionDisplayVerdict(value,draw){
@@ -11393,7 +11376,6 @@ function recentExclusionRates(round,records,labels){
   const numbers=Array.from({length:45},(_,i)=>i+1).map(n=>'<div class="omr-cell '+(rules.has(n)?'excluded':'')+'" title="'+(rules.has(n)?'제외 · 조건 '+rules.get(n).join(', '):'잔여 번호')+'">'+n+'</div>').join('');
   const currentDraw=records.get(round);
   const historyValues=Array.from({length:span},(_,j)=>exclusionValues(round-span+j,records));
-  const stateAtRound=t.states.get(round);
   const actual=actualExclusionResults(values,currentDraw,selection);
   const historyActual=historyValues.map((values,j)=>{
     const r=round-span+j;
@@ -11417,16 +11399,14 @@ function recentExclusionRates(round,records,labels){
       (shown?'<br><small>'+shown+'</small>':'')+'</span>';
   }
   const badgeStats=stats;
+  let normalIndex=0, discardedIndex=0;
   const rows=stats.map((s,i)=>{
     const state=selection.status[i];
-    const stoppedAt=i>=PREVIOUS_DRAW_RULE_COUNT?stateAtRound?.[i]?.stopped:null;
     const v=values[i];
     const applied=selection.active[i];
     const discarded=state==='폐기';
-    const stateReason=discarded
-      ?'직전 20회 기준 · 50% 미만 폐기, 50% 초과 시 복귀'
-      :stoppedAt?stoppedAt+'회 후 중단 (직전 5회 중 2회 이상 미적중). 다시 미적중하면 다음 회차에 재심사.'
-      :state==='적용'?(i<PREVIOUS_DRAW_RULE_COUNT?'직전 회차 적중':''):state;
+    const rowNumber=discarded?++discardedIndex:++normalIndex;
+    const stateReason=discarded?selection.reasons[i]:state;
     const history=historyActual.map((results,j)=>{
       const draw=records.get(round-span+j),value=historyValues[j][i],outcome=results[i];
       const validation=draw?.bonus?exclusionDisplayVerdict(value,draw):'';
@@ -11436,7 +11416,7 @@ function recentExclusionRates(round,records,labels){
     const {rate,hits,missing}=s;
     const percentage='<td class="rate-right rate-pct '+(missing?'text-dim':evalColor(rate))+'" title="'+hits+'/'+span+'회 적중">'+
       (missing?'자료 부족':rate.toFixed(1).replace(/\.0$/,'')+'%')+'</td>';
-    return '<tr><th scope="row" class="rate-left" title="'+labels[i]+'">'+(i+1)+'번'+perfectRuleBadge(badgeStats[i])+
+    return '<tr><th scope="row" class="rate-left" title="'+labels[i]+'">'+rowNumber+'. '+(i+1)+'번'+perfectRuleBadge(badgeStats[i])+
       '</th>'
       +history+percentage
       +'<td class="rate-right rate-num">'+resultCell(v,actual[i]==='판정 대기'?'':actual[i],true)+'</td>'
@@ -11446,7 +11426,7 @@ function recentExclusionRates(round,records,labels){
   const normalRows=rows.filter((_,i)=>selection.status[i]!=='폐기');
   const discardedRows=rows.filter((_,i)=>selection.status[i]==='폐기');
   const discardSection='<tbody><tr class="rate-discard"><th class="rate-left" scope="rowgroup">폐기</th><td colspan="'+
-    (span+3)+'">'+(discardedRows.length?'직전 20회 기준 · '+discardedRows.length+'개':'폐기 조건 없음')+'</td></tr>'+
+    (span+3)+'">'+(discardedRows.length?'직전 '+span+'회 적중 '+span+'회 미달 · '+discardedRows.length+'개':'폐기 조건 없음')+'</td></tr>'+
     discardedRows.join('')+'</tbody>';
   const applied=selection.active.filter(Boolean).length;
   const {hits:currentHits,misses:currentMisses,evaluated}=countExclusionResults(actual);
@@ -11483,7 +11463,12 @@ function renderExclusionBasis(ratesOnly=false){
   for(const round of rounds) select.add(new Option(round+'회',round));
   const labels=['대상 회차 자릿수 합','직전 회차 본번호 합의 자릿수 합','X표 중앙 · 4회 전 네 번째 번호','직전 회차 첫 번호 + 보너스 (45 초과 시 45 빼기)','4회 전 첫 번호 (임시 기준)','직전 회차 첫 번호 − 2회 전 보너스','10회 전 네 번째 번호','연속 점멸 교차수','연속 이월수','보너스 거울수','직전 최대 본번호 − 최소 본번호','직전 보너스 번호','46 − 직전 최대 본번호','직전 4번째 − 3번째 본번호','직전 6번째 본번호','직전 5번째 − 4번째 본번호','46 − 직전 3번째 본번호','46 − 직전 4번째 본번호','직전 5번째 본번호',...EXTRA_EXCLUSION_RULES.map(rule=>extraRuleText(rule,null,null)),...ROUND_NUMBER_RULES.map(([label])=>label),...NEW_EXCLUSION_RULES.map(rule=>extraRuleText(rule,null,null))];
   select.value=String(records.has(selectedExclusionRound)?selectedExclusionRound:next);
-  function rememberRound(){selectedExclusionRound=Number(select.value)===next?null:Number(select.value);}
+  function rememberRound(){
+    selectedExclusionRound=Number(select.value)===next?null:Number(select.value);
+    generationOverrides.clear();
+    generationSnapshot=null;
+    document.getElementById('genResults').classList.add('hidden');
+  }
   if(ratesOnly){
     const showRates=()=>{
       table.innerHTML=recentExclusionRates(Number(select.value),records,labels);
@@ -11495,7 +11480,7 @@ function renderExclusionBasis(ratesOnly=false){
       sc.scrollLeft=sc.scrollWidth;sync();
       if(typeof ResizeObserver!=='undefined'){if(table._rateResize) table._rateResize.disconnect();table._rateResize=new ResizeObserver(sync);table._rateResize.observe(sc);}
     };
-    table.onclick=event=>{const level=event.target.closest('[data-rate-level]');if(level){exclusionLevel=Number(level.dataset.rateLevel);try{localStorage.setItem('lotto_exclusion_level',String(exclusionLevel));}catch(e){}generationOverrides.clear();generationExclusionKey='';document.getElementById('genResults').classList.add('hidden');document.getElementById('wealthReading').textContent='';showRates();}};
+    table.onclick=event=>{const level=event.target.closest('[data-rate-level]');if(level){exclusionLevel=Number(level.dataset.rateLevel);try{localStorage.setItem('lotto_exclusion_span',String(LEVELS[exclusionLevel].span));}catch(e){}generationOverrides.clear();generationExclusionKey='';document.getElementById('genResults').classList.add('hidden');document.getElementById('wealthReading').textContent='';showRates();}};
     select.onchange=()=>{rememberRound();showRates();};
     showRates();
     return;
@@ -11598,7 +11583,7 @@ function renderLab(){
 const $=id=>document.getElementById(id);
 let generationSnapshot=null;
 function generationRecord(target){
-  const rows=getGenerationDraws();
+  const rows=getGenerationDraws(target);
   return {schemaVersion:1,targetRound:target,strategy:selStrat,period:0,
     sourceStart:rows[0]?.round||0,sourceEnd:rows.at(-1)?.round||0,sourceCount:rows.length,
     generatedAt:new Date().toISOString(),dataSource:DATA_SOURCE_INFO.fallbackUsed?'sample':DATA_SOURCE_INFO.cacheUsed?'cache':'loaded'};
