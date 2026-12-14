@@ -230,6 +230,19 @@ p{margin-bottom:6px;line-height:1.6}
 .gen-round-field #genRound{width:100%;height:32px;box-sizing:border-box;padding:0 9px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);-webkit-appearance:auto;appearance:auto}
 .gen-round-field option{padding:4px}
 
+.gen-pool-guide{margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:grid;gap:5px}
+.gen-pool-guide-title{color:var(--gold);font-weight:700;font-size:13px;margin-bottom:2px}
+.gen-pool-band{--band-color:#94a3b8;--band-bg:#172235;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;background:var(--bg);border:1px solid var(--border);border-radius:6px;font-size:12px;color:var(--text)}
+.gen-pool-band[data-band="scarce"]{--band-color:#f87171;--band-bg:#35222c}
+.gen-pool-band[data-band="high"]{--band-color:#4ade80;--band-bg:#16362e}
+.gen-pool-band[data-band="medium"]{--band-color:#facc15;--band-bg:#38321e}
+.gen-pool-band[data-band="low"]{--band-color:#fb923c;--band-bg:#38291f}
+.gen-pool-band.active{border-color:var(--band-color);background:var(--band-bg)}
+.gen-pool-band b{color:var(--band-color);white-space:nowrap}
+.gen-pool-current{font-size:12px;font-weight:700;text-align:center;margin-top:2px;color:var(--gold)}
+.gen-pool-note{color:var(--textDim);font-size:10px;line-height:1.4}
+
+
 /* Generation output occupies the former strategy panel. */
 .gen-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .gen-output-card{display:flex;flex-direction:column;min-width:0}
@@ -10673,6 +10686,11 @@ function generationRoundCounts(records,rounds,next){
 function generationRoundLabel(r,count,next){
   return r+'회 · 잔여 '+count+'개'+(r===next?' (다음)':'');
 }
+function generationPoolGuide(count){
+  const bands=[['scarce','5~6개','거의 없음',count>=5&&count<=6],['high','7~10개','높음',count>=7&&count<=10],['medium','11~14개','보통',count>=11&&count<=14],['low','15개 이상','낮음',count>=15]];
+  const current=bands.find(b=>b[3]);
+  return '<div class="gen-pool-guide-title">📊 잔여개수별 조합 평가</div>'+bands.map(([id,label,rating,active])=>'<div class="gen-pool-band'+(active?' active':'')+'" data-band="'+id+'"'+(active?' aria-current="true"':'')+'><span>잔여 '+label+'</span><b>'+rating+(active?' ✓':'')+'</b></div>').join('')+'<div class="gen-pool-current">현재 잔여 '+count+'개 · '+(count<6?'6개 조합 생성 불가':current?'평가 '+current[2]:'평가 대상 아님')+'</div><div class="gen-pool-note">※ 사용자 설정 평가 기준이며 실제 당첨확률과는 다릅니다.</div>';
+}
 function renderGenerationExclusions(){
   const box=document.getElementById('genExclusions'),records=exclusionRecords();
   if(!records.size){box.textContent='제외수 자료 없음';return;}
@@ -10689,7 +10707,7 @@ function renderGenerationExclusions(){
   const draw=records.get(shownRound);
   const numbers=draw?draw.nums.join(' · ')+' (보너스 '+(draw.bonus??'미확인')+')':'자료 없음';
   const drawLine='<div class="mb6 gen-draw-line"><span class="gen-draw-text">'+(hasResult?'':'직전 ')+shownRound+'회 당첨번호 · '+numbers+'</span><span class="gen-remaining-count" aria-live="polite">잔여 '+(N-excluded.size)+'개</span></div>';
-  box.innerHTML=drawLine+'<div class="omr-grid gen-number-grid">'+buttons+'</div>';
+  box.innerHTML=drawLine+'<div class="omr-grid gen-number-grid">'+buttons+'</div><div class="gen-pool-guide" aria-live="polite">'+generationPoolGuide(N-excluded.size)+'</div>';
   const select=document.getElementById('genRound');
   select.replaceChildren();
   const counts=generationRoundCounts(records,rounds,next);
@@ -10716,6 +10734,7 @@ function renderGenerationExclusions(){
     const currentExcluded=generationExcluded(round,records);
     const removed=currentExcluded.has(n);
     box.querySelector('.gen-remaining-count').textContent='잔여 '+(N-currentExcluded.size)+'개';
+    box.querySelector('.gen-pool-guide').innerHTML=generationPoolGuide(N-currentExcluded.size);
     select.selectedOptions[0].textContent=generationRoundLabel(round,N-currentExcluded.size,next);
     btn.setAttribute('aria-pressed',String(removed));
     btn.classList.toggle('excluded',removed);
