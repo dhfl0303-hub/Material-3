@@ -204,6 +204,14 @@ p{margin-bottom:6px;line-height:1.6}
 @media(max-width:500px){.rate-level{font-size:13px}.rate-table .rate-round{min-width:34px}.rate-table th,.rate-table td{padding:2px 3px}.rate-table .rate-left{min-width:36px}.rate-table .rate-state{width:53px;min-width:53px}.rate-table .rate-num{right:53px;width:40px;min-width:40px}.rate-table .rate-pct{right:93px;width:47px;min-width:47px}}
 
 .rate-nav{display:flex;align-items:center;gap:6px;margin:4px 0 8px;font-size:11px;color:var(--textDim);flex-wrap:wrap}.rate-nav-controls{display:flex;align-items:center;gap:6px;flex:1;min-width:130px}.rate-nav-controls input[type=range]{flex:1;min-width:40px;cursor:pointer}.rate-nav-controls .btn{white-space:nowrap;padding:4px 7px}.rate-nav-controls button:disabled{opacity:.4;cursor:default}.rate-range{white-space:nowrap;font-variant-numeric:tabular-nums}.rate-scroll{touch-action:pan-x pan-y;scrollbar-width:auto;scrollbar-color:var(--goldDim) var(--border)}
+#genResultBody .result-row{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content}
+.gen-prize{text-align:center;color:var(--textDim)}
+.gen-prize[data-prize="1등"]{color:#ff6666}
+.gen-prize[data-prize="2등"]{color:#ffda48}
+.gen-prize[data-prize="3등"]{color:#55df89}
+.gen-prize[data-prize="4등"]{color:#65acff}
+.gen-prize[data-prize="5등"]{color:#fff}
+@media(max-width:680px){#genResultBody .result-row{grid-template-columns:max-content minmax(0,1fr)}#genResultBody .result-meta{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -10371,7 +10379,27 @@ function updateStatusBar(){
 
 /* ===== 탭 전환 ===== */
 let curTab='stats', curSub='freq', curIndSub='macd';
+let analysisUnlocked=false;
+function renderAnalysisLock(box){
+  box.innerHTML='<form><label>제외수 분석 비밀번호 <input required type="password" inputmode="numeric" autocomplete="off"></label> <button type="submit" class="btn btn-outline">열기</button><div role="status"></div></form>';
+  const form=box.querySelector('form'),input=form.querySelector('input'),status=form.querySelector('[role=status]');
+  input.focus();
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    try{
+      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(input.value));
+      if(!form.isConnected || curTab!=='analyze')return;
+      const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+      input.value='';
+      if(hash!=='409abb933df1697d0200b2d224960ea77bc2b46c6b157c74567c5391ae5715f2'){status.textContent='비밀번호가 일치하지 않습니다.';input.focus();return;}
+      analysisUnlocked=true;
+      renderExclusionBasis(false);
+    }catch{status.textContent='이 브라우저에서 비밀번호 확인을 사용할 수 없습니다.';}
+  };
+}
 function switchTab(id){
+  analysisUnlocked=false;
+  document.getElementById('exclusionBasis').replaceChildren();
   const tabs = ['stats','generate','history','analyze','rates','indicator'];
   if(!tabs.includes(id)) id='stats';
   if(history.state?.lottoTab!==id) history.replaceState({...history.state,lottoTab:id},'');
@@ -10605,7 +10633,10 @@ function renderGenerationExclusions(){
     const removed=excluded.has(n);
     return '<button type="button" class="omr-cell'+(removed?' excluded':'')+'" data-num="'+n+'" aria-label="'+n+'번 제외" aria-pressed="'+removed+'">'+n+'</button>';
   }).join('');
-  box.innerHTML='<div class="text-dim mb6">'+round+'회 번호 선택 · <b class="text-gold">'+level.label+'</b> · 빨간 번호는 제외</div><div class="omr-grid gen-number-grid">'+buttons+'</div>';
+  const prior=records.get(round-1);
+  const priorNumbers=prior?prior.nums.join(' · ')+' (보너스 '+(prior.bonus??'미확인')+')':'자료 없음';
+  const previousLine='<div class="mb6">직전 '+(round-1)+'회 당첨번호 · '+priorNumbers+'</div>';
+  box.innerHTML=previousLine+'<div class="text-dim mb6">'+round+'회 번호 선택 · <b class="text-gold">'+level.label+'</b> · 빨간 번호는 제외</div><div class="omr-grid gen-number-grid">'+buttons+'</div>';
   box.onclick=event=>{
     const btn=event.target.closest('button[data-num]');
     if(!btn)return;
@@ -10618,10 +10649,24 @@ function renderGenerationExclusions(){
   };
 }
 
+function generationPrize(nums,draw){
+  if(!draw)return '추첨 대기';
+  const matches=nums.filter(n=>draw.nums.includes(n)).length;
+  if(matches===6)return '1등';
+  if(matches===5){
+    if(!draw.bonus)return '보너스 확인 대기';
+    return nums.includes(draw.bonus)?'2등':'3등';
+  }
+  if(matches===4)return '4등';
+  if(matches===3)return '5등';
+  return '';
+}
+
 function generateNumbers(){
 
   const records=exclusionRecords();
   const targetRound=generationRound(records);
+  const draw=records.get(targetRound);
   const sourceDraws=getGenerationDraws(targetRound);
   if(!sourceDraws.length){alert('분석할 회차 데이터가 없습니다.');return;}
   const scoreDetails=calcScoreDetailsForDraws(sourceDraws);
@@ -10633,12 +10678,13 @@ function generateNumbers(){
   for(let i=0;i<count;i++){
     const nums=fn(sourceDraws,pool).sort((a,b)=>a-b);
     const detail=nums.map(n=>scoreDetails.find(x=>x.num===n));
-    results.push({nums,sum:nums.reduce((a,b)=>a+b,0),oe:nums.filter(n=>n%2===1).length+':'+nums.filter(n=>n%2===0).length,lh:nums.filter(n=>n<=22).length+':'+nums.filter(n=>n>22).length,score:(detail.reduce((a,b)=>a+b.balanced,0)/6).toFixed(1)});
+    results.push({nums,prize:generationPrize(nums,draw),sum:nums.reduce((a,b)=>a+b,0),oe:nums.filter(n=>n%2===1).length+':'+nums.filter(n=>n%2===0).length,lh:nums.filter(n=>n<=22).length+':'+nums.filter(n=>n>22).length,score:(detail.reduce((a,b)=>a+b.balanced,0)/6).toFixed(1)});
   }
   generationSnapshot=generationRecord(targetRound);
   document.getElementById('genResults').classList.remove('hidden');
   document.getElementById('genResultTitle').textContent='🎯 '+targetRound+'회 생성 결과 ('+stratNames[selStrat]+')';
-  document.getElementById('genResultBody').innerHTML=results.map((r,i)=>'<div class="result-row"><div class="flex-center gap4"><span class="result-index" style="font-size:10px;color:var(--textDim);width:20px">#'+(i+1)+'</span>'+r.nums.map(n=>renderBall(n)).join('')+'</div><div class="result-meta"><span>합:'+r.sum+'</span><span>홀짝:'+r.oe+'</span><span>균형:'+r.score+'</span></div></div>').join('');
+
+  document.getElementById('genResultBody').innerHTML=results.map((r,i)=>'<div class="result-row"><div class="flex-center gap4"><span class="result-index" style="font-size:10px;color:var(--textDim);width:20px">#'+(i+1)+'</span>'+r.nums.map(n=>renderBall(n)).join('')+'</div><b class="gen-prize" data-prize="'+r.prize+'">'+r.prize+'</b><div class="result-meta"><span>합:'+r.sum+'</span><span>홀짝:'+r.oe+'</span><span>균형:'+r.score+'</span></div></div>').join('');
   const odds=generationOdds(results.map(r=>r.nums),pool);
   document.getElementById('genResultBody').insertAdjacentHTML('afterbegin','<div class="info-box info-green">'+odds+'</div>');
 }
@@ -11452,6 +11498,7 @@ function candidateRows(value,verdict,condition){
 }
 function renderExclusionBasis(ratesOnly=false){
   const box=document.getElementById(ratesOnly?'ratesBasis':'exclusionBasis');
+  if(!ratesOnly && !analysisUnlocked){renderAnalysisLock(box);return;}
   const records=exclusionRecords();
   if(!records.size){box.textContent='분석할 회차 데이터가 없습니다.';return;}
   const rounds=[...records.keys()].sort((a,b)=>b-a);
