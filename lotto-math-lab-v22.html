@@ -204,6 +204,8 @@ p{margin-bottom:6px;line-height:1.6}
 @media(max-width:500px){.rate-level{font-size:13px}.rate-table .rate-round{min-width:34px}.rate-table th,.rate-table td{padding:2px 3px}.rate-table .rate-left{min-width:36px}.rate-table .rate-state{width:53px;min-width:53px}.rate-table .rate-num{right:53px;width:40px;min-width:40px}.rate-table .rate-pct{right:93px;width:47px;min-width:47px}}
 
 .rate-nav{display:flex;align-items:center;gap:6px;margin:4px 0 8px;font-size:11px;color:var(--textDim);flex-wrap:wrap}.rate-nav-controls{display:flex;align-items:center;gap:6px;flex:1;min-width:130px}.rate-nav-controls input[type=range]{flex:1;min-width:40px;cursor:pointer}.rate-nav-controls .btn{white-space:nowrap;padding:4px 7px}.rate-nav-controls button:disabled{opacity:.4;cursor:default}.rate-range{white-space:nowrap;font-variant-numeric:tabular-nums}.rate-scroll{touch-action:pan-x pan-y;scrollbar-width:auto;scrollbar-color:var(--goldDim) var(--border)}
+@media (any-pointer:fine){.rate-scroll .rate-table{cursor:grab;user-select:none;-webkit-user-select:none}.rate-scroll.is-dragging .rate-table,.rate-scroll.is-dragging .rate-table *{cursor:grabbing!important}}
+
 #genResultBody .result-row{display:grid;grid-template-columns:max-content minmax(50px,1fr) minmax(max-content,1.4fr) max-content}
 .gen-amount{text-align:right;padding-right:8px;font-variant-numeric:tabular-nums;font-weight:700}
 .gen-total{margin-top:8px;border-top:1px solid var(--border);padding:12px 4px 2px;text-align:right;font-weight:700;color:var(--gold)}
@@ -11648,6 +11650,29 @@ function renderExclusionBasis(ratesOnly=false){
       const first=nav.querySelector('[data-rate-edge=first]'),last=nav.querySelector('[data-rate-edge=last]');
       const sync=()=>{const max=Math.max(0,sc.scrollWidth-sc.clientWidth);slider.max=String(max);slider.value=String(Math.round(sc.scrollLeft));first.disabled=sc.scrollLeft<=1;last.disabled=sc.scrollLeft>=max-1;nav.classList.toggle('hidden',max<=1);};
       sc.addEventListener('scroll',sync,{passive:true});slider.oninput=()=>{sc.scrollLeft=Number(slider.value);};
+      // Touch uses native horizontal panning; mouse uses click-and-drag on the table.
+      let drag=null;
+      sc.addEventListener('pointerdown',event=>{
+        if(event.pointerType!=='mouse'||event.button!==0||!event.target.closest('.rate-table')||sc.scrollWidth<=sc.clientWidth)return;
+        drag={id:event.pointerId,x:event.clientX,left:sc.scrollLeft};
+        sc.setPointerCapture(event.pointerId);
+        sc.classList.add('is-dragging');
+        event.preventDefault();
+      });
+      sc.addEventListener('pointermove',event=>{
+        if(!drag||event.pointerId!==drag.id)return;
+        if(!(event.buttons&1)){endRateDrag(event);return;}
+        sc.scrollLeft=drag.left-(event.clientX-drag.x);
+        event.preventDefault();
+      });
+      function endRateDrag(event){
+        if(!drag||event.pointerId!==drag.id)return;
+        drag=null;
+        sc.classList.remove('is-dragging');
+        if(sc.hasPointerCapture(event.pointerId))sc.releasePointerCapture(event.pointerId);
+      }
+      for(const type of ['pointerup','pointercancel','lostpointercapture'])sc.addEventListener(type,endRateDrag);
+
       first.onclick=()=>{sc.scrollLeft=0;sync();};last.onclick=()=>{sc.scrollLeft=sc.scrollWidth;sync();};
       sc.scrollLeft=sc.scrollWidth;sync();
       if(typeof ResizeObserver!=='undefined'){if(table._rateResize) table._rateResize.disconnect();table._rateResize=new ResizeObserver(sync);table._rateResize.observe(sc);}
