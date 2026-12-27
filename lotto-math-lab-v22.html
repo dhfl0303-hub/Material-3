@@ -263,7 +263,7 @@ p{margin-bottom:6px;line-height:1.6}
 </style>
 </head>
 <body>
-<div class="version-badge" data-version="v3.13">v3.13</div>
+<div class="version-badge" data-version="v3.11">v3.11</div>
 
 <div class="loading-overlay hidden" id="loadingOverlay">
   <h2>🎰 <span class="text-red">L</span>OTTO <span class="text-red">C</span>UTLINE</h2>
@@ -351,7 +351,7 @@ p{margin-bottom:6px;line-height:1.6}
 <!-- ═══════════ 탭2: 번호생성 ═══════════ -->
 <div id="tab-generate" class="">
   <div class="gen-layout">
-  <div class="card"><div class="gen-controls"><div class="gen-round-field"><label for="genRound">생성 회차</label><select aria-label="생성 회차 목록" id="genRound"></select></div><div><span id="genLevelTitle">제외수 기준</span><div id="genLevel" role="group" aria-labelledby="genLevelTitle"></div></div><button class="btn btn-primary" onclick="generateNumbers()">생성</button></div><div id="minRulesControl"></div><div id="genExclusions" class="mt8"></div></div>
+  <div class="card"><div class="gen-controls"><div class="gen-round-field"><label for="genRound">생성 회차</label><select aria-label="생성 회차 목록" id="genRound"></select></div><div><span id="genLevelTitle">제외수 기준</span><div id="genLevel" role="group" aria-labelledby="genLevelTitle"></div></div><button class="btn btn-primary" onclick="generateNumbers()">생성</button></div><div id="genExclusions" class="mt8"></div></div>
   <div class="card gen-output-card"><div id="genResults" class="hidden"><div class="card-title" id="genResultTitle"></div><div id="genResultBody"></div></div><div class="gen-output-placeholder"><div class="card-title">🎯 번호 생성 결과</div><p>균형 분포로 5세트를 생성하면 이곳에 표시됩니다.</p></div></div>
   </div>
 
@@ -10748,7 +10748,6 @@ function generationPoolGuide(count){
   return '<div class="gen-pool-guide-title">📊 잔여개수별 조합 평가</div>'+bands.map(([id,label,rating,active])=>'<div class="gen-pool-band'+(active?' active':'')+'" data-band="'+id+'"'+(active?' aria-current="true"':'')+'><span>잔여 '+label+'</span><b>'+rating+(active?' ✓':'')+'</b></div>').join('')+'<div class="gen-pool-current">현재 잔여 '+count+'개 · '+(count<6?'6개 조합 생성 불가':current?'평가 '+current[2]:'평가 대상 아님')+'</div><div class="gen-pool-note">※ 사용자 설정 평가 기준이며 실제 당첨확률과는 다릅니다.</div>';
 }
 function renderGenerationExclusions(){
-  document.getElementById('minRulesControl').innerHTML=ruleControl();
   const box=document.getElementById('genExclusions'),records=exclusionRecords();
   if(!records.size){box.textContent='제외수 자료 없음';return;}
   const round=generationRound(records),excluded=generationExcluded(round,records);
@@ -10917,7 +10916,7 @@ function omrLines(nums){
   return axes;
 }
 function omrExclusionRules(round,records,selection=exclusionSelection(round,records)){
-  const values=selection.effective;
+  const values=exclusionValues(round,records);
   const rules=new Map();
   const active=selection.active;
   values.forEach((value,i)=>[].concat(value).forEach(n=>{
@@ -11587,26 +11586,6 @@ function exclusionRecords(){
 // 통계 기간은 선택한 제외수 기준 단계의 검증 기간과 일치한다.
 const LEVELS=[10,15,20].map(span=>({span,label:span+'회 · 100%'}));
 let exclusionLevel=0;
-let ruleMode=3;
-try{
-  const savedMode=Number(localStorage.getItem('lotto_rule_mode_v313'));
-  if([1,2,3].includes(savedMode))ruleMode=savedMode;
-}catch{}
-function ruleControl(){
-  const names=['초기 · 조건 1개 이상','1차 · 조건 2개 이상','2차 · 조건 2개 이상 또는 단독 20회 적중'];
-  return '<label style="display:block;margin:8px 0;font-size:12px">제외 방식 <select style="max-width:100%;font-size:12px" onchange="changeRuleMode(Number(this.value))">'+
-    names.map((name,i)=>'<option value="'+(i+1)+'" '+(ruleMode===i+1?'selected':'')+'>'+name+'</option>').join('')+'</select></label>'+
-    (ruleMode===3?'<div class="text-dim mb8">선택 기간을 모두 통과한 조건 중 한 조건만 지목한 번호는 그 조건이 직전 20회 모두 적중했을 때만 제외합니다.</div>':'');
-}
-function changeRuleMode(mode){
-  ruleMode=mode;
-  try{localStorage.setItem('lotto_rule_mode_v313',String(mode));}catch{}
-  generationRoundCountCache.levels.clear();
-  resetGenerationSelection();
-  document.getElementById('wealthReading').textContent='';
-  if(curTab==='generate')renderGenerationExclusions();
-  else refreshCurrentTab();
-}
 try {
   const saved=localStorage.getItem('lotto_exclusion_span');
   const legacy=localStorage.getItem('lotto_exclusion_level');
@@ -11644,8 +11623,7 @@ function exclusionSelection(round,records){
   const span=LEVELS[exclusionLevel].span;
   const stats=periodRuleStats(round,span,exclusionTimeline(records));
   const reasons=[];
-  const candidates=exclusionValues(round,records);
-  const status=candidates.map((value,i)=>{
+  const status=exclusionValues(round,records).map((value,i)=>{
     if(stats[i].hits<span){
       reasons[i]='직전 '+span+'회 중 '+stats[i].hits+'회 적중';
       return '폐기';
@@ -11654,26 +11632,7 @@ function exclusionSelection(round,records){
     if(value==null)return '자료 부족';
     return Array.isArray(value)&&!value.length?'후보 없음':'범위 밖';
   });
-  const counts=new Map();
-  candidates.forEach((v,i)=>{
-    if(status[i]!=='적용')return;
-    for(const n of new Set([].concat(v)))counts.set(n,(counts.get(n)||0)+1);
-  });
-  const effective=candidates.map((v,i)=>{
-    if(status[i]!=='적용')return v;
-    const kept=[].concat(v).filter(n=>{
-      if(ruleMode===1 || counts.get(n)>=2)return true;
-      if(ruleMode===2)return false;
-      const {outcomes}=exclusionTimeline(records);
-      for(let lag=span+1;lag<=20;lag++){
-        if(outcomes.get(round-lag)?.[i]!=='적중')return false;
-      }
-      return true;
-    });
-    if(!kept.length)status[i]='보류';
-    return Array.isArray(v)?kept:kept[0];
-  });
-  return {active:status.map(v=>v==='적용'),status,reasons,effective};
+  return {active:status.map(v=>v==='적용'),status,reasons};
 }
 function evalColor(rate){return rate===100?'text-green':rate>=90?'rate-warn':'text-red';}
 function exclusionDisplayVerdict(value,draw){
@@ -11686,7 +11645,7 @@ function actualExclusionResults(values,draw,selection){
   return values.map((value,i)=>{
     if(!selection.active[i])return '';
     if(!draw?.bonus)return '판정 대기';
-    return exclusionDisplayVerdict(selection.effective[i],draw);
+    return exclusionDisplayVerdict(value,draw);
   });
 }
 function countExclusionResults(results){
@@ -11736,7 +11695,7 @@ function recentExclusionRates(round,records,labels){
   let normalIndex=0, discardedIndex=0;
   const rows=stats.map((s,i)=>{
     const state=selection.status[i];
-    const v=selection.active[i]?selection.effective[i]:values[i];
+    const v=values[i];
     const applied=selection.active[i];
     const discarded=state==='폐기';
     const rowNumber=discarded?++discardedIndex:++normalIndex;
@@ -11769,7 +11728,7 @@ function recentExclusionRates(round,records,labels){
     ?'<p><b>'+round+'회 실제 적용 성적</b> · 본번호 '+currentDraw.nums.join(', ')+' + 보너스 '+(currentDraw.bonus??'미확인')+'<br>적용 '+applied+'개 · 적중 '+currentHits+'개 · 미적중 '+currentMisses+'개'+rate+'</p>'
     :'<p><b>'+round+'회</b> · 적용 예정 '+applied+'개</p>';
   const incomplete=Array.from({length:span},(_,j)=>round-span+j).filter(r=>!records.get(r)?.bonus).length;
-  return '<div class="card-title">제외수 기준 단계</div><div class="rate-levels mb8">'+levelButtons+'</div>'+ruleControl()+'<div class="grid3 mb10">'+summary+'</div>'+currentSummary+'<div class="rate-overview"><div class="grid3"><div class="stat"><div class="stat-val">'+selection.active.filter(Boolean).length+'개</div><div class="stat-label">적용 조건</div></div><div class="stat"><div class="stat-val text-red">'+rules.size+'개</div><div class="stat-label">실제 제외수</div></div><div class="stat"><div class="stat-val text-green">'+remain.length+'개</div><div class="stat-label">잔여 번호</div></div></div><div class="flex-between rate-combos"><span class="text-dim">잔여 번호 조합 수</span><b class="text-gold">'+combinations.toLocaleString('ko-KR')+'개</b></div>'+comboNotice+'<p class="text-green">'+(remain.join(', ')||'없음')+'</p><div class="omr-grid rate-omr">'+numbers+'</div></div><div class="flex-between flex-wrap gap4 mt10 mb6"><b class="text-gold">1~'+RULE_COUNT+'번 조건별 검증 및 실제 적용</b><small class="text-dim">회차별 성적 (적중/적용)</small></div>'+(incomplete?'<p class="text-dim" style="font-size:11px">선택 기간 중 '+incomplete+'회 당첨번호 자료 부족</p>':'')+'<div class="rate-nav"><span class="rate-range">'+(round-span)+'~'+(round-1)+'회 · 총 '+span+'회</span><div class="rate-nav-controls"><button type="button" class="btn btn-outline btn-sm" data-rate-edge="first" aria-label="첫 회차로 이동">◀ 처음</button><input type="range" min="0" max="1" value="0" step="1" data-rate-slider aria-label="회차 가로 이동"><button type="button" class="btn btn-outline btn-sm" data-rate-edge="last" aria-label="최신 회차로 이동">최신 ▶</button></div></div><div class="rate-scroll" tabindex="0" aria-label="회차별 평가율 표, 좌우 스크롤"><table class="rate-table"><thead><tr><th class="rate-left">조건</th>'+headers+'<th scope="col" class="rate-right rate-pct">직전 '+span+'회<br>검증률</th>'+'<th class="rate-right rate-num">'+round+(currentDraw?.bonus?'회 제외수·판정':'회 제외수')+(evaluated?'<br><small>'+rate.trim().slice(1,-1)+' · '+currentHits+'/'+evaluated+'</small>':'')+'</th><th class="rate-right rate-state">'+round+'회 적용 상태</th></tr></thead><tbody>'+normalRows.join('')+'</tbody>'+discardSection+'</table></div>';
+  return '<div class="card-title">제외수 기준 단계</div><div class="rate-levels mb8">'+levelButtons+'</div><div class="grid3 mb10">'+summary+'</div>'+currentSummary+'<div class="rate-overview"><div class="grid3"><div class="stat"><div class="stat-val">'+selection.active.filter(Boolean).length+'개</div><div class="stat-label">적용 조건</div></div><div class="stat"><div class="stat-val text-red">'+rules.size+'개</div><div class="stat-label">실제 제외수</div></div><div class="stat"><div class="stat-val text-green">'+remain.length+'개</div><div class="stat-label">잔여 번호</div></div></div><div class="flex-between rate-combos"><span class="text-dim">잔여 번호 조합 수</span><b class="text-gold">'+combinations.toLocaleString('ko-KR')+'개</b></div>'+comboNotice+'<p class="text-green">'+(remain.join(', ')||'없음')+'</p><div class="omr-grid rate-omr">'+numbers+'</div></div><div class="flex-between flex-wrap gap4 mt10 mb6"><b class="text-gold">1~'+RULE_COUNT+'번 조건별 검증 및 실제 적용</b><small class="text-dim">회차별 성적 (적중/적용)</small></div>'+(incomplete?'<p class="text-dim" style="font-size:11px">선택 기간 중 '+incomplete+'회 당첨번호 자료 부족</p>':'')+'<div class="rate-nav"><span class="rate-range">'+(round-span)+'~'+(round-1)+'회 · 총 '+span+'회</span><div class="rate-nav-controls"><button type="button" class="btn btn-outline btn-sm" data-rate-edge="first" aria-label="첫 회차로 이동">◀ 처음</button><input type="range" min="0" max="1" value="0" step="1" data-rate-slider aria-label="회차 가로 이동"><button type="button" class="btn btn-outline btn-sm" data-rate-edge="last" aria-label="최신 회차로 이동">최신 ▶</button></div></div><div class="rate-scroll" tabindex="0" aria-label="회차별 평가율 표, 좌우 스크롤"><table class="rate-table"><thead><tr><th class="rate-left">조건</th>'+headers+'<th scope="col" class="rate-right rate-pct">직전 '+span+'회<br>검증률</th>'+'<th class="rate-right rate-num">'+round+(currentDraw?.bonus?'회 제외수·판정':'회 제외수')+(evaluated?'<br><small>'+rate.trim().slice(1,-1)+' · '+currentHits+'/'+evaluated+'</small>':'')+'</th><th class="rate-right rate-state">'+round+'회 적용 상태</th></tr></thead><tbody>'+normalRows.join('')+'</tbody>'+discardSection+'</table></div>';
 }
 let selectedExclusionRound=null;
 function candidateRows(value,verdict,condition){
