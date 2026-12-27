@@ -40,8 +40,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 
 </script>
-<script src="./LOTTO MATH LAB_files/firebase-app-compat.js.다운로드"></script>
-<script src="./LOTTO MATH LAB_files/firebase-firestore-compat.js.다운로드"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
@@ -459,7 +459,8 @@ p{margin-bottom:6px;line-height:1.6}
     </div>
     <div class="mb12"><span class="text-dim" style="font-size:11px">보너스번호</span><input type="number" id="addBonus" min="1" max="45" style="width:60px;margin-left:8px;height:36px;text-align:center;font-weight:700;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--cyan)"></div>
     <button class="btn btn-primary" style="width:100%;padding:12px;font-weight:800" onclick="addManualDraw()">✅ 추가</button>
-    <div id="manualDrawList" class="mt8"></div>
+    <button id="shareLocal" hidden class="btn btn-sm btn-outline" onclick="shareLocalDraws()">기기 회차 동기화</button>
+  <div id="manualDrawList" class="mt8"></div>
   </div>
 </div>
 <script data-library="lunar-javascript">
@@ -10295,6 +10296,60 @@ const firebaseConfig = {
 };
 
 let db = null;
+let syncState='연결 확인 중', stopDrawWatch=null;
+function showSync(state){
+  syncState=state;
+  updateStatusBar();
+}
+function watchDraws(){
+  if(!db || stopDrawWatch)return;
+  stopDrawWatch=db.collection('draws').onSnapshot({includeMetadataChanges:true},snap=>{
+    if(snap.metadata.fromCache){showSync('서버 연결 대기');return;}
+    if(snap.metadata.hasPendingWrites)return;
+    const rows=[];
+    snap.forEach(doc=>{
+      const d=doc.data();
+      rows.push({round:+doc.id,nums:[d.no1,d.no2,d.no3,d.no4,d.no5,d.no6],bonus:d.bonus,date:d.date});
+    });
+    const before=JSON.stringify(DRAWS);
+    applyDrawSources([],rows);
+    showSync('실시간 연결');
+    if(before!==JSON.stringify(DRAWS)){
+      renderManualList();
+      refreshCurrentTab();
+      if(curTab==='lab')renderLab();
+    }
+  },err=>{stopDrawWatch=null;showSync('동기화 실패 · '+err.code);});
+}
+window.addEventListener('online',watchDraws);
+async function uploadDraw(draw){
+  if(!db)throw Error('서버 연결 실패');
+  const ref=db.collection('draws').doc(String(draw.round));
+  const meta=db.collection('meta').doc('info');
+  const n=draw.nums;
+  return db.runTransaction(async tx=>{
+    const old=await tx.get(ref);
+    if(old.exists){
+      const d=old.data();
+      if([d.no1,d.no2,d.no3,d.no4,d.no5,d.no6].map(Number).sort((a,b)=>a-b).join()!==n.join() ||
+        Number(d.bonus||0)!==Number(draw.bonus||0) || (draw.date&&d.date&&draw.date!==d.date))
+        throw Error(draw.round+'회 서버 기록과 달라 기존 기록을 유지했습니다.');
+      return;
+    }
+    const info=await tx.get(meta);
+    tx.set(ref,{no1:n[0],no2:n[1],no3:n[2],no4:n[3],no5:n[4],no6:n[5],bonus:draw.bonus,date:draw.date});
+    if(Number(info.data()?.lastDraw||0)<draw.round)tx.set(meta,{lastDraw:draw.round},{merge:true});
+  });
+}
+async function shareLocalDraws(){
+  const rows=DRAWS.filter(d=>d._manual);
+  if(!rows.length || !confirm(rows.map(d=>d.round+'회').join(', ')+' 기록을 공용 서버에 저장할까요?'))return;
+  try{
+    for(const row of rows)await uploadDraw(row);
+    watchDraws();
+    alert('서버 저장 확인 완료');
+  }catch(e){alert('동기화 미완료 · '+e.message);}
+}
 let DRAWS = [];
 const DATA_SOURCE_INFO={jsonCount:0,jsonLast:null,firestoreCount:0,firestoreLast:null,cacheUsed:false,fallbackUsed:false};
 const N = 45, PICK = 6, COMBOS = 8145060;
@@ -10392,6 +10447,7 @@ async function initApp(){
   updateStatusBar();
   switchTab('generate');
   ensureProfileOptions();
+  if(db)watchDraws();else showSync('서버 연결 실패');
 }
 
 function getDrawNums(){ return DRAWS.map(d => d.nums); }
@@ -10418,7 +10474,7 @@ function updateStatusBar(){
   document.getElementById('statusDot').className = 'dot dot-green';
   let statusTxt = '데이터 로드 완료 (' + DRAWS.length + '회차)';
   if(manualCount > 0) statusTxt += ' [수동 ' + manualCount + '건]';
-  document.getElementById('statusText').textContent = statusTxt;
+  document.getElementById('statusText').textContent = statusTxt+' · '+syncState;
   const missing=DRAWS.length?last-first+1-DRAWS.length:0;
   document.getElementById('dataRange').textContent = first + '회 ~ ' + last + '회 | ' + lastDate + (missing?' · 누락 '+missing+'회':'');
 }
@@ -11006,13 +11062,26 @@ async function addManualDraw(){
   const round=+document.getElementById('addRound').value,date=parseManualDrawDate(document.getElementById('addDate').value);
   if(date===null){alert('날짜를 올바른 숫자 6자리(예: 261212)로 입력해주세요.');document.getElementById('addDate').focus();return;}
   const nums=[1,2,3,4,5,6].map(i=>+document.getElementById('addN'+i).value),bonus=+document.getElementById('addBonus').value;
-  if(!round||nums.some(n=>!Number.isInteger(n)||n<1||n>45)||new Set(nums).size!==6){alert('회차와 당첨번호 6개를 정확히 입력해주세요.');return}
+  if(!Number.isSafeInteger(round)||round<1||nums.some(n=>!Number.isInteger(n)||n<1||n>45)||new Set(nums).size!==6){alert('회차와 당첨번호 6개를 정확히 입력해주세요.');return}
   if(bonus&&(!Number.isInteger(bonus)||bonus<1||bonus>45)){alert('보너스번호는 1~45 사이여야 합니다.');return}
   if(bonus&&nums.includes(bonus)){alert('보너스번호는 당첨번호 6개와 중복될 수 없습니다.');return}
   if(DRAWS.find(d=>d.round===round)){alert('이미 존재하는 회차입니다.');return}
   const newDraw={round,nums:nums.sort((a,b)=>a-b),bonus:bonus||null,date:date||'',_manual:true};
-  DRAWS.push(newDraw);DRAWS.sort((a,b)=>a.round-b.round);saveManualDraws();
-  if(db){try{const n=newDraw.nums;await db.collection('draws').doc(String(round)).set({no1:n[0],no2:n[1],no3:n[2],no4:n[3],no5:n[4],no6:n[5],bonus:newDraw.bonus,date:newDraw.date});await db.collection('meta').doc('info').set({lastDraw:DRAWS[DRAWS.length-1].round},{merge:true});}catch(e){console.log('Firestore 저장 실패:',e.message);alert('기기에는 저장됐지만 Firestore 저장에 실패했습니다: '+e.message)}}
+  DRAWS.push(newDraw);DRAWS.sort((a,b)=>a.round-b.round);
+  let local=true;
+  try{saveManualDraws();}catch{local=false;}
+  updateStatusBar();renderManualList();
+  try{
+    await uploadDraw(newDraw);
+    watchDraws();
+  }catch(e){
+    if(!local){
+      DRAWS=DRAWS.filter(d=>d!==newDraw);
+      updateStatusBar();renderManualList();
+      alert('저장 실패 · '+e.message);return;
+    }
+    alert('기기에만 저장됐습니다. 회차 추가에서 다시 동기화하세요. '+e.message);
+  }
   updateStatusBar();refreshCurrentTab();renderManualList();
   [1,2,3,4,5,6].forEach(i=>document.getElementById('addN'+i).value='');document.getElementById('addBonus').value='';document.getElementById('addDate').value='';document.getElementById('addRound').value=(DRAWS[DRAWS.length-1]?.round||round)+1;
 }
@@ -11030,6 +11099,7 @@ function refreshCurrentTab(){
 }
 function renderManualList(){
   const manual = DRAWS.filter(d=>d._manual);
+  document.getElementById('shareLocal').hidden=!manual.length;
   if(manual.length===0){ document.getElementById('manualDrawList').innerHTML='<div class="text-dim text-center mt8" style="font-size:10px">수동 추가된 회차가 없습니다.</div>'; return; }
   document.getElementById('manualDrawList').innerHTML='<div class="text-dim mt8 mb6" style="font-size:10px;font-weight:700">수동 추가 목록 ('+manual.length+'건)</div>'+manual.map(m=>'<div class="flex-between" style="padding:4px 0;border-bottom:1px solid rgba(30,45,69,.12);font-size:11px"><span class="fw700">'+m.round+'회</span><span class="text-dim">'+m.nums.join(', ')+'</span></div>').join('');
 }
@@ -11327,7 +11397,33 @@ const NEW_EXCLUSION_RULES=[
  ["sum",[3,4],15],
  ["sum",[5,2],15],
  ["sum",[5,4],15],
- ["sum",[6,3],15]
+ ["sum",[6,3],15],
+ // 151–175
+ ["sum",[1,0],[2,5]],
+ ["sum",[1,1],[2,4]],
+ ["sum",[1,2],[2,3]],
+ ["sum",[1,3],[2,2]],
+ ["sum",[1,4],[2,1]],
+ ["sum",[2,0],[3,5]],
+ ["sum",[2,1],[3,4]],
+ ["sum",[2,2],[3,3]],
+ ["sum",[2,3],[3,2]],
+ ["sum",[2,4],[3,1]],
+ ["sum",[3,0],[4,5]],
+ ["sum",[3,1],[4,4]],
+ ["sum",[3,2],[4,3]],
+ ["sum",[3,3],[4,2]],
+ ["sum",[3,4],[4,1]],
+ ["sum",[4,0],[5,5]],
+ ["sum",[4,1],[5,4]],
+ ["sum",[4,2],[5,3]],
+ ["sum",[4,3],[5,2]],
+ ["sum",[4,4],[5,1]],
+ ["sum",[5,0],[6,5]],
+ ["sum",[5,1],[6,4]],
+ ["sum",[5,2],[6,3]],
+ ["sum",[5,3],[6,2]],
+ ["sum",[5,4],[6,1]]
 ];
 const RULE_COUNT=19+EXTRA_EXCLUSION_RULES.length+ROUND_NUMBER_RULES.length+NEW_EXCLUSION_RULES.length;
 function roundNumberDigits(round){
