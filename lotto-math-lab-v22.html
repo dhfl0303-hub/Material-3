@@ -263,7 +263,7 @@ p{margin-bottom:6px;line-height:1.6}
 </style>
 </head>
 <body>
-<div class="version-badge" data-version="v3.12">v3.12</div>
+<div class="version-badge" data-version="v3.13">v3.13</div>
 
 <div class="loading-overlay hidden" id="loadingOverlay">
   <h2>🎰 <span class="text-red">L</span>OTTO <span class="text-red">C</span>UTLINE</h2>
@@ -11587,14 +11587,20 @@ function exclusionRecords(){
 // 통계 기간은 선택한 제외수 기준 단계의 검증 기간과 일치한다.
 const LEVELS=[10,15,20].map(span=>({span,label:span+'회 · 100%'}));
 let exclusionLevel=0;
-let minRules=2;
-try{if(localStorage.getItem('lotto_min_rules')==='1')minRules=1;}catch{}
+let ruleMode=3;
+try{
+  const savedMode=Number(localStorage.getItem('lotto_rule_mode_v313'));
+  if([1,2,3].includes(savedMode))ruleMode=savedMode;
+}catch{}
 function ruleControl(){
-  return '<label style="display:block;margin:8px 0;font-size:12px"><input type="checkbox" '+(minRules===2?'checked':'')+' onchange="changeMinimum(this.checked)"> 2개 이상 조건이 겹친 번호만 제외 (해제 시 1개 이상)</label>';
+  const names=['초기 · 조건 1개 이상','1차 · 조건 2개 이상','2차 · 조건 2개 이상 또는 단독 20회 적중'];
+  return '<label style="display:block;margin:8px 0;font-size:12px">제외 방식 <select style="max-width:100%;font-size:12px" onchange="changeRuleMode(Number(this.value))">'+
+    names.map((name,i)=>'<option value="'+(i+1)+'" '+(ruleMode===i+1?'selected':'')+'>'+name+'</option>').join('')+'</select></label>'+
+    (ruleMode===3?'<div class="text-dim mb8">선택 기간을 모두 통과한 조건 중 한 조건만 지목한 번호는 그 조건이 직전 20회 모두 적중했을 때만 제외합니다.</div>':'');
 }
-function changeMinimum(checked){
-  minRules=checked?2:1;
-  try{localStorage.setItem('lotto_min_rules',String(minRules));}catch{}
+function changeRuleMode(mode){
+  ruleMode=mode;
+  try{localStorage.setItem('lotto_rule_mode_v313',String(mode));}catch{}
   generationRoundCountCache.levels.clear();
   resetGenerationSelection();
   document.getElementById('wealthReading').textContent='';
@@ -11655,7 +11661,15 @@ function exclusionSelection(round,records){
   });
   const effective=candidates.map((v,i)=>{
     if(status[i]!=='적용')return v;
-    const kept=[].concat(v).filter(n=>counts.get(n)>=minRules);
+    const kept=[].concat(v).filter(n=>{
+      if(ruleMode===1 || counts.get(n)>=2)return true;
+      if(ruleMode===2)return false;
+      const {outcomes}=exclusionTimeline(records);
+      for(let lag=span+1;lag<=20;lag++){
+        if(outcomes.get(round-lag)?.[i]!=='적중')return false;
+      }
+      return true;
+    });
     if(!kept.length)status[i]='보류';
     return Array.isArray(v)?kept:kept[0];
   });
