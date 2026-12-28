@@ -263,7 +263,7 @@ p{margin-bottom:6px;line-height:1.6}
 </style>
 </head>
 <body>
-<div class="version-badge" data-version="v3.17">v3.17</div>
+<div class="version-badge" data-version="v3.18">v3.18</div>
 
 <div class="loading-overlay hidden" id="loadingOverlay">
   <h2>🎰 <span class="text-red">L</span>OTTO <span class="text-red">C</span>UTLINE</h2>
@@ -10560,7 +10560,7 @@ function easyRates(round,records){
   <thead><tr><th>기준</th><th>제외</th><th>남음</th><th colspan="2">과거에 남은 당첨번호<br>6개 중 평균</th></tr></thead>
   <tbody>${rows.map(r=>`<tr style="border-top:1px solid #8796aa44;${r.k===span?'background:#eeb72d26;font-weight:700':''}"><td style="padding:9px 0">${r.k}회</td><td>${r.nums.length}개</td><td>${45-r.nums.length}개</td><td colspan="2">${r.kept}</td></tr>`).join('')}</tbody></table>
   <div style="font-size:12px">${tested?'직전 검증 자료 · '+tested+'회':'비교할 과거 회차가 부족합니다.'}</div>
-  <details open style="margin-top:12px"><summary style="cursor:pointer">제외수 비교 · 표 읽는 법과 제외 정확도</summary>
+  <details style="margin-top:12px"><summary style="cursor:pointer">제외수 비교 · 표 읽는 법과 제외 정확도</summary>
   <div style="padding:8px 0">오른쪽 열은 과거에 각 기준을 적용했을 때 당첨번호 6개 중 평균 몇 개가 남았는지 보여줍니다. 번호를 적게 빼면 당첨번호도 더 많이 남기 쉽습니다.<br><br>아래는 각 기준으로 뺀 번호 전체에서 당첨번호 6개와 겹치지 않은 비율입니다. 보너스는 빼고 계산합니다.</div>
   ${rows.map(r=>`<div>${r.k}회 기준 · <b>${r.rate}</b> (누적 ${r.total}개 중 ${r.total-r.miss}개)</div>`).join('')}
   <div>무작위로 빼도 평균 86.67%입니다. 이 비율은 당첨 확률과 다릅니다.</div></details></section>`;
@@ -10573,7 +10573,7 @@ function bandSummary(round,records){
     const rate=total?((total-miss)*100/total).toFixed(2)+'%':'자료 부족';
     return '<div style="padding:9px 0;border-bottom:1px solid #8796aa44;line-height:1.7"><b>'+span+'회 '+(span===20?'기본':'추가')+' · '+numbers.length+'개</b> <span class="text-dim">'+(used?'적용':'미적용')+'</span><div style="overflow-wrap:anywhere">'+(numbers.sort((a,b)=>a-b).join(', ')||'해당 번호 없음')+'</div><div class="text-dim">이 구간에서만 뺀 번호의 미출현 비율 <b>'+rate+'</b> · 누적 '+total+'건 중 본번호 '+miss+'건</div></div>';
   }).join('');
-  return '<details open class="info-neutral mb8" id="bandReport"><summary style="cursor:pointer;font-weight:700">'+round+'회 · 단계별로 새로 빠진 번호 보기</summary><div style="font-size:12px;line-height:1.6">20회부터 15회, 10회 순으로 새로 추가되는 번호만 표시합니다.'+(!complete?'<br>이전 자료 부족으로 일부 조건은 계산되지 않습니다.':'')+rows+'선택 회차 이전 '+tested+'회 검증 · 직전 30회 자료가 완전한 회차만 집계했습니다. 정확도는 제외한 번호 중 본번호 6개에 들지 않은 비율입니다. 보너스는 이 비율에서 제외합니다.</div></details>';
+  return '<details class="info-neutral mb8" id="bandReport"><summary style="cursor:pointer;font-weight:700">'+round+'회 · 단계별로 새로 빠진 번호 보기</summary><div style="font-size:12px;line-height:1.6">20회부터 15회, 10회 순으로 새로 추가되는 번호만 표시합니다.'+(!complete?'<br>이전 자료 부족으로 일부 조건은 계산되지 않습니다.':'')+rows+'선택 회차 이전 '+tested+'회 검증 · 직전 30회 자료가 완전한 회차만 집계했습니다. 정확도는 제외한 번호 중 본번호 6개에 들지 않은 비율입니다. 보너스는 이 비율에서 제외합니다.</div></details>';
 }
 
 function recentExclusionRates(round,records,labels){
