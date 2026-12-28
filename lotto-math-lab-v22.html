@@ -163,7 +163,12 @@ p{margin-bottom:6px;line-height:1.6}
 .ex-cross text{font:600 13px sans-serif;fill:var(--text);paint-order:stroke;stroke:var(--bg);stroke-width:3px}
 .ex-center text{fill:#141820;stroke:none;font-weight:800}
 .omr-cell.excluded,.history-omr .past-excluded{background:#40181b;border:2px solid #ff5959;color:#ff7777;font-weight:800}
-.history-omr{position:relative}
+.history-omr,.gen-number-grid{position:relative}
+.gen-number-grid .omr-stroke{position:absolute;pointer-events:none;z-index:1}
+.gen-number-grid .excluded span{position:relative;z-index:2;background:#40181b;padding:0 1px;line-height:1.15;border-radius:3px}
+.gen-line-count{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap;margin:10px auto 5px;font-size:12px}
+.gen-line-count b{color:#8dd8ff}
+.gen-line-count strong{padding:3px 9px;border:1px solid currentColor;border-radius:20px}
 .history-omr .omr-stroke{position:absolute;pointer-events:none}
 .omr-stroke.across{left:0;right:0;top:50%;border-top:2px solid #8dd8ff}
 .omr-stroke.down{top:0;bottom:0;left:50%;border-left:2px solid #8dd8ff}
@@ -263,7 +268,7 @@ p{margin-bottom:6px;line-height:1.6}
 </style>
 </head>
 <body>
-<div class="version-badge" data-version="v3.18">v3.18</div>
+<div class="version-badge" data-version="v3.19">v3.19</div>
 
 <div class="loading-overlay hidden" id="loadingOverlay">
   <h2>🎰 <span class="text-red">L</span>OTTO <span class="text-red">C</span>UTLINE</h2>
@@ -9595,6 +9600,16 @@ function generationPoolGuide(count){
   const current=bands.find(b=>b[3]);
   return '<div class="gen-pool-guide-title">📊 잔여개수별 조합 평가</div>'+bands.map(([id,label,rating,active])=>'<div class="gen-pool-band'+(active?' active':'')+'" data-band="'+id+'"'+(active?' aria-current="true"':'')+'><span>잔여 '+label+'</span><b>'+rating+(active?' ✓':'')+'</b></div>').join('')+'<div class="gen-pool-current">현재 잔여 '+count+'개 · '+(count<6?'6개 조합 생성 불가':current?'평가 '+current[2]:'평가 대상 아님')+'</div><div class="gen-pool-note">※ 사용자 설정 평가 기준이며 실제 당첨확률과는 다릅니다.</div>';
 }
+function updateGenerationLines(box,excluded){
+  const grid=box.querySelector('.gen-number-grid');
+  const axes=omrLines(Array.from({length:N},(_,i)=>i+1).filter(n=>!excluded.has(n)));
+  grid.querySelectorAll('.omr-stroke').forEach(el=>el.remove());
+  grid.insertAdjacentHTML('beforeend',historyOMRLines(axes));
+  const [h,v]=axes.map(lines=>lines.filter(Boolean).length);
+  const total=h+v;
+  const [rating,color]=total===0?['없음','#a5b4cc']:total<=2?['낮음','#ff9292']:total<=5?['높음','#58e4ad']:total<=7?['보통','#f8ca58']:['평가 외','#a5b4cc'];
+  box.querySelector('.gen-line-count').innerHTML='가로 '+h+' · 세로 '+v+'<b>점멸선 '+total+'개</b> 참고 등급 <strong style="color:'+color+'">'+rating+'</strong>';
+}
 function renderGenerationExclusions(){
   const box=document.getElementById('genExclusions'),records=exclusionRecords();
   if(!records.size){box.textContent='제외수 자료 없음';return;}
@@ -9604,14 +9619,15 @@ function renderGenerationExclusions(){
   const buttons=Array.from({length:N},(_,i)=>{
     const n=i+1;
     const removed=excluded.has(n);
-    return '<button type="button" class="omr-cell'+(removed?' excluded':'')+'" data-num="'+n+'" aria-label="'+n+'번 제외" aria-pressed="'+removed+'">'+n+'</button>';
+    return '<button type="button" class="omr-cell'+(removed?' excluded':'')+'" data-num="'+n+'" aria-label="'+n+'번 제외" aria-pressed="'+removed+'"><span>'+n+'</span></button>';
   }).join('');
   const hasResult=records.has(round);
   const shownRound=hasResult?round:round-1;
   const draw=records.get(shownRound);
   const numbers=draw?draw.nums.join(' · ')+' (보너스 '+(draw.bonus??'미확인')+')':'자료 없음';
   const drawLine='<div class="mb6 gen-draw-line"><span class="gen-draw-text">'+(hasResult?'':'직전 ')+shownRound+'회 당첨번호 · '+numbers+'</span><span class="gen-remaining-count" aria-live="polite">잔여 '+(N-excluded.size)+'개</span></div>';
-  box.innerHTML=drawLine+'<div class="omr-grid gen-number-grid">'+buttons+'</div><div class="gen-pool-guide" aria-live="polite">'+generationPoolGuide(N-excluded.size)+'</div>';
+  box.innerHTML=drawLine+'<div class="omr-grid gen-number-grid">'+buttons+'</div><div class="gen-line-count" aria-live="polite"></div><div class="gen-pool-guide" aria-live="polite">'+generationPoolGuide(N-excluded.size)+'</div>';
+  updateGenerationLines(box,excluded);
   const select=document.getElementById('genRound');
   select.replaceChildren();
   const counts=generationRoundCounts(records,rounds,next);
@@ -9642,6 +9658,7 @@ function renderGenerationExclusions(){
     select.selectedOptions[0].textContent=generationRoundLabel(round,N-currentExcluded.size,next);
     btn.setAttribute('aria-pressed',String(removed));
     btn.classList.toggle('excluded',removed);
+    updateGenerationLines(box,currentExcluded);
     document.getElementById('genResults').classList.add('hidden');
   };
 }
