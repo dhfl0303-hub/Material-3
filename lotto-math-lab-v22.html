@@ -325,7 +325,7 @@ body:has(#arcResult[open]){overflow:hidden}
 </style>
 </head>
 <body>
-<div class="version-badge" data-version="v3.48">v3.48</div>
+<div class="version-badge" data-version="v3.49">v3.49</div>
 
 <div class="loading-overlay hidden" id="loadingOverlay">
   <h2>🎰 <span class="text-red">L</span>OTTO <span class="text-red">C</span>UTLINE</h2>
@@ -838,27 +838,29 @@ function generationOdds(tickets,pool){
   const basis=pool.length<45?'<span title="본번호 6개가 모두 남은 번호에 있을 때">조건부</span> · ':'';
   return basis+'한 줄 이상 5등 이상 확률 '+(100*hits/total).toFixed(3)+'% · 1등 '+unique.length+'/'+total.toLocaleString('en-US');
 }
-const generationOverrides=new Set();
-let generationExclusionKey='';
-function generationExcluded(round,records){
-  const values=exclusionValues(round,records);
-  const base=omrExclusionRules(round,records);
-  const key=round+'|'+exclusionLevel+'|'+JSON.stringify(values)+'|'+JSON.stringify([...base.keys()]);
-  if(key!==generationExclusionKey){
-    generationOverrides.clear();
-    generationExclusionKey=key;
+const generationOverrides=new Map();
+let overrideRound=null;
+function applyGenerationOverrides(round,excluded){
+  if(round===overrideRound){
+    for(const [n,remove] of generationOverrides){
+      if(remove)excluded.add(n);else excluded.delete(n);
+    }
   }
-  const excluded=new Set(base.keys());
-  for(const n of generationOverrides){if(excluded.has(n))excluded.delete(n);else excluded.add(n);}
   return excluded;
 }
+function generationExcluded(round,records){
+  if(overrideRound!==round){
+    generationOverrides.clear();
+    overrideRound=round;
+  }
+  return applyGenerationOverrides(round,new Set(omrExclusionRules(round,records).keys()));
+}
 function resetGenerationSelection(){
-  generationOverrides.clear();
-  generationExclusionKey='';
   generationSnapshot=null;
   document.getElementById('genResults').classList.add('hidden');
 }
 function setExclusionRound(round,next){
+  if(round!==overrideRound){generationOverrides.clear();overrideRound=round;}
   selectedExclusionRound=round===next?null:round;
   resetGenerationSelection();
 }
@@ -946,7 +948,9 @@ function renderGenerationExclusions(){
     const btn=event.target.closest('button[data-num]');
     if(!btn)return;
     const n=Number(btn.dataset.num);
-    if(generationOverrides.has(n))generationOverrides.delete(n);else generationOverrides.add(n);
+    const remove=btn.getAttribute('aria-pressed')!=='true';
+    if(remove===omrExclusionRules(round,records).has(n))generationOverrides.delete(n);
+    else generationOverrides.set(n,remove);
     const currentExcluded=generationExcluded(round,records);
     const removed=currentExcluded.has(n);
     box.querySelector('.gen-remaining-count').textContent='잔여 '+(N-currentExcluded.size)+'개';
@@ -1283,7 +1287,7 @@ function renderComparison(requested){
 
   const cards=LEVELS.map(({span},index)=>{
     const included=groups.filter(g=>g.span>=span);
-    const excluded=new Set(included.flatMap(g=>g.numbers));
+    const excluded=applyGenerationOverrides(round,new Set(included.flatMap(g=>g.numbers)));
     const pool=Array.from({length:45},(_,i)=>i+1).filter(n=>!excluded.has(n));
     const kept=draw?.nums.filter(n=>!excluded.has(n))||[];
     const lost=draw?.nums.filter(n=>excluded.has(n))||[];
@@ -1309,7 +1313,7 @@ function renderComparison(requested){
   const details='<details class="basis-list"><summary>번호 상세보기</summary>'+cards.map(c=>'<div><b>'+c.span+'회 기준</b>'+
     (draw?'<p style="color:#58e4ad">본번호 · '+list(c.kept)+'</p><p style="color:#ff9292">제외수 · '+list(c.lost)+'</p>':'<p style="color:#ff9292">제외수 · '+list([...c.excluded].sort((a,b)=>a-b))+'</p>')+
     '<p>후보번호 · '+list(c.pool)+'</p></div>').join('')+'</details>';
-  box.innerHTML=`<div class="card"><div class="card-title">${round}회 · 자동 제외 기준 비교</div>${picker}${winning}${!complete?'<div>이전 30회 자료 부족 · 비교 결과가 불완전합니다</div>':''}${generationOverrides.size?'<div>기준 적용 시 수동 변경이 초기화됩니다.</div>':''}</div><div class="card basis-panel">${comparison}${details}</div>`;
+  box.innerHTML=`<div class="card"><div class="card-title">${round}회 · 기준비교</div>${picker}${winning}${!complete?'<div>이전 30회 자료 부족 · 비교 결과가 불완전합니다</div>':''}</div><div class="card basis-panel">${comparison}${details}</div>`;
   box.querySelector('#compareRound').onchange=e=>renderComparison(Number(e.target.value));
   box.querySelectorAll('[data-shift]').forEach(btn=>btn.onclick=()=>renderComparison(choices[pos+Number(btn.dataset.shift)]));
   const table=box.querySelector('.basis-table');
