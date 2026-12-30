@@ -1,0 +1,198 @@
+'use strict';
+const $=id=>document.getElementById(id), C=window.POE2_CATALOG, CFG={};
+const bossMap=new Map(C.bosses.map(b=>[b.id,b]));
+const norm=s=>String(s??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=s=>{try{const u=new URL(s,location.href);return u.protocol==='https:'?u.href:''}catch{return ''}};
+const sourceLinks=(url,label)=>safeUrl(url)?`<a href="${esc(safeUrl(url))}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`:'';
+const formatPrice=v=>v==null?'시세 미확인':(v>=100?v.toLocaleString('ko-KR',{maximumFractionDigits:1}):v>=1?v.toLocaleString('ko-KR',{maximumFractionDigits:2}):v.toLocaleString('ko-KR',{maximumFractionDigits:5}))+' 딥';
+const dateStr=s=>{if(!s)return '연동 전';const d=new Date(s);return Number.isNaN(+d)?String(s):new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(d)};
+const catNames={Currency:'화폐',Fragments:'입장 재료',Abyss:'심연 재료',UncutGems:'미가공 젬',LineageSupportGems:'혈통젬',Essences:'에센스',SoulCores:'영혼 핵',Idols:'우상',Runes:'룬',Ritual:'징조',Expedition:'탐험 재료',Delirium:'환영 재료',Breach:'기폭제',Verisium:'제작재료',Forgemarks:'제작재료',UniqueWeapons:'무기',UniqueArmours:'방어구',UniqueAccessories:'장신구',UniqueFlasks:'플라스크',UniqueCharms:'호신부',UniqueJewels:'주얼',UniqueSanctumRelics:'유물',UniqueTablets:'서판',PrecursorTablets:'서판'};
+const db=atlasDB.data, byName=new Map(C.items.map(x=>[norm(x.en),x]))
+const fields=['query','bossFilter','kindFilter','slot','content','trade','min','max','range','sort','period']
+const val=id=>$(id).value, fmt=n=>n==null?'시세 미확인':n.toLocaleString('ko-KR',{maximumSignificantDigits:5})+' div'
+let market,mode='home',list=[],limit=60,cards=false,busy=false,divine='',failed=false
+const code=s=>norm(s).replace(/[^a-z0-9]/g,'')
+const bosses=x=>x.bosses.map(id=>bossMap.get(id)).filter(Boolean)
+const title=x=>x.category==='UncutGems'&&x.en.includes('(Level ')?x.ko+' · Lv.'+x.en.split('(Level ')[1].replace(')',''):x.ko||x.en
+const money=x=>x.price==null?'시세 미확인':'<img class="orb" alt="" src="'+esc(divine)+'">'+fmt(x.price)
+const change=x=>x[val('period')]
+function delta(x){
+ const n=change(x)
+ return n==null?'<small>—</small>':'<strong class="'+(n>0?'up':n<0?'down':'')+'">'+(n>0?'+':'')+n.toFixed(1)+'%</strong>'
+}
+function filters(id,label,values){
+ const before=val(id)
+ $(id).innerHTML='<option value="">'+label+'</option>'+[...new Set(values.filter(Boolean))].sort().map(v=>'<option>'+esc(v)+'</option>').join('')
+ $(id).value=before
+ if($(id).selectedIndex<0)$(id).selectedIndex=0
+}
+function combine(){
+ list=[]
+ const seen=new Set()
+ function add(row,category,b){
+  const en=row.name,k=code(en),known=byName.get(norm(en))||{},d=db[k]||db[code(en.split(' (Level ')[0])]||{}
+  seen.add(k)
+  const linked=C.bosses.filter(z=>d.drop&&z.name.split(/\s+|,|\//).some(n=>n.length>=2&&!['시간의','몰락의','기원','하나인','우리','군주','선택받은','여왕','연무','속의','재의','중재자','신성의','그릇'].includes(n)&&d.drop.includes(n))).map(z=>z.id)
+  const x={...known,...row,en,ko:d.ko||known.ko||en,category,kind:catNames[category]||known.kind,slot:d.slot||row.slot||'',d,
+   icon:row.image,image:d.image||row.image||known.image,bosses:[...new Set([...(known.bosses||[]),...linked])],id:list.length,
+   time:b?.checkedAt,old:!!market?.failures[category],thin:row.volume<10||row.listings<10}
+  x.where=bosses(x).map(z=>z.where)
+  x.sourceText=d.drop||bosses(x).map(z=>z.name).join(' · ')||known.condition||'획득처 미확인'
+  x.search=norm([x.ko,en,x.base,d.base,x.slot,x.kind,x.sourceText,x.summary,x.condition,...x.where,...bosses(x).flatMap(z=>[z.name,z.en]),...d.mods||[],...row.mods||[],...atlasDB.vaal[d.slot]?.mods||[]].join(' '))
+  list.push(x)
+ }
+ for(const [cat,b] of Object.entries(market?.buckets||{}))for(const row of b.items)add(row,cat,b)
+ for(const x of C.items)if(!seen.has(code(x.en)))add({name:x.en})
+ for(const [k,d] of Object.entries(db))if(!seen.has(k)&&d.en&&['lin','db'].includes(d.f)){
+  const cat=d.f==='lin'?'LineageSupportGems':d.slot==='주얼'?'UniqueJewels':/반지|목걸이|허리띠/.test(d.slot)?'UniqueAccessories':/장갑|장화|갑옷|투구|방패|버클러|타지|집중구|화살통/.test(d.slot)?'UniqueArmours':/플라스크/.test(d.slot)?'UniqueFlasks':d.slot==='호신부'?'UniqueCharms':d.slot==='유물'?'UniqueSanctumRelics':d.slot==='서판'?'UniqueTablets':'UniqueWeapons'
+  add({name:d.en},cat)
+ }
+ filters('kindFilter','모든 종류',list.map(x=>x.kind))
+ filters('slot','장비 부위',list.map(x=>x.slot))
+ filters('content','콘텐츠',C.bosses.map(z=>z.where))
+ $('total').textContent=new Set(list.map(x=>norm(x.en))).size.toLocaleString()
+ $('highCount').textContent=new Set(list.filter(x=>x.price>=20).map(x=>norm(x.en))).size
+ $('bossCount').textContent=C.bosses.length
+}
+function eligible(x){
+ switch(mode){
+ case 'boss':return x.bosses.length&&!x.quest
+ case 'high':return x.price>=20
+ case 'quest':return x.quest
+ case 'lineage':return x.kind==='혈통젬'
+ case 'jewel':return x.kind==='주얼'
+ case 'gear':return /^(무기|방어구|장신구|플라스크|호신부)$/.test(x.kind)
+ case 'currency':return /화폐|입장|유물|서판|탐험|환영/.test(x.kind)
+ case 'craft':return /룬|우상|영혼 핵|제작|에센스|징조|기폭제|심연/.test(x.kind)
+ case 'unknown':return x.sourceText.includes('미확인')
+ default:return true
+ }
+}
+function graph(x){
+ const a=x.series
+ if(!a||a.length<2||a.includes(null))return ''
+ const lo=Math.min(...a),span=Math.max(...a)-lo||1
+ return '<svg viewBox="0 0 82 28" width="82" height="28" aria-label="7일 추이"><polyline fill="none" stroke="'+(x.week<0?'#ed8683':'#77d5a9')+'" stroke-width="1.8" points="'+a.map((y,i)=>(2+i*78/(a.length-1))+','+(25-22*(y-lo)/span)).join(' ')+'"/></svg>'
+}
+function art(x){return '<span class="art">'+(x.image?'<img loading="lazy" referrerpolicy="no-referrer" src="'+esc(x.image)+'" alt="">':'—')+'</span>'}
+function spec(x){return [x.base,x.variant,x.corrupted?'타락':x.corrupted===false?'비타락':''].filter(Boolean).join(' · ')}
+function row(x,compact=false){
+ return '<button class="item" data-i="'+x.id+'">'+art(x)+'<span class="item-main"><span class="item-title">'+esc(title(x))+'</span><small>'+esc(compact?[x.kind,spec(x)].filter(Boolean).join(' · '):[x.kind,x.ko!==x.en?x.en:'',spec(x)].filter(Boolean).join(' · '))+'</small>'+(compact?'':'<small>'+esc(x.sourceText)+'</small>')+'</span>'+(compact?'':graph(x))+'<span class="quote"><b>'+money(x)+'</b>'+delta(x)+(x.thin?'<small class="warn">표본 주의</small>':'')+(x.old?'<small>이전 집계</small>':'')+'</span></button>'
+}
+const costs={divinity:['Origin Core'],bodach:['Head of the King'],ash:['Ancient Crisis Fragment','Faded Crisis Fragment','Weathered Crisis Fragment'],king:['An Audience with the King'],sim:['Simulacrum'],aberration:['The Triskelion Reforged'],kulemak:["Kulemak's Invitation"],sevira:['First','Second','Third'].map(s=>"Sevira's "+s+" Signet"),raven:["Raven's Reflection"],xesht:['Breachstone']}
+function farm(rows){
+ return C.bosses.map(z=>{
+ const prizes=rows.filter(x=>x.bosses.includes(z.id)&&!x.quest).sort(desc)
+ const keys=(costs[z.id]||[]).map(n=>list.find(x=>x.en===n))
+ const cost=keys.length&&keys.every(x=>x?.price)?keys.reduce((a,x)=>a+x.price,0):null
+ return {z,prizes,cost,keys}
+ }).filter(a=>a.prizes.length).sort((a,b)=>desc(a.prizes[0],b.prizes[0])).map(({z,prizes,cost,keys})=>'<section class="bossinfo"><b>'+esc(z.name)+'</b> · '+esc(z.where)+'<br>'+esc(z.entry)+' · 재료 합계 '+fmt(cost)+'<small>'+keys.map(x=>x?esc(x.ko)+' '+fmt(x.price):'미확인').join(' + ')+'</small>'+prizes.slice(0,3).map(x=>row(x,true)).join('')+'<button data-b="'+z.id+'">보상 '+prizes.length+'건 보기</button></section>').join('')
+}
+const desc=(a,b)=>(b.price??-1)-(a.price??-1)
+function render(){
+ const q=norm(val('query')),lo=+val('min'),hi=val('max'),[from,to]=val('range').split('~').map(Number),sort=val('sort')
+ const rows=list.filter(x=>eligible(x)&&(!q||x.search.includes(q))&&(!val('bossFilter')||x.bosses.includes(val('bossFilter')))&&(!val('kindFilter')||x.kind===val('kindFilter'))&&(!val('slot')||x.slot===val('slot'))&&(!val('content')||x.where.includes(val('content')))&&(!lo||x.price>=lo)&&(!hi||x.price!=null&&x.price<=+hi)&&(!from||x.price>=from&&(!to||x.price<to))&&(!val('trade')||(val('trade')==='yes')===(x.price!=null)))
+ rows.sort((a,b)=>sort==='name'?title(a).localeCompare(title(b),'ko'):sort==='asc'?(a.price??Infinity)-(b.price??Infinity):sort==='rise'?(change(b)??-Infinity)-(change(a)??-Infinity):sort==='fall'?(change(a)??Infinity)-(change(b)??Infinity):desc(a,b))
+ $('sectionTitle').textContent=document.querySelector('nav .active').textContent
+ $('resultCount').textContent=rows.length.toLocaleString()+'건 · 변형별'
+ const z=bossMap.get(val('bossFilter'))
+ $('bossInfo').innerHTML=z?'<div class="bossinfo">'+esc(z.name+' · '+z.where+' · '+z.entry)+' '+sourceLinks(z.source,'출처')+'</div>':''
+ const moves=mode==='moves',home=mode==='home',compare=mode==='farm'
+ $('notice').textContent=compare?'입장 재료 각 1개 기준 · 추가 난이도 비용 제외 · 상위 보상 3종 표시 · 확률 미확인으로 기대 순이익 미산출':(moves||home?'등락 순위는 거래 규모 10 div 이상 또는 매물 10건 이상만 포함합니다. ':'')+({day:'어제 대비는 poe.ninja 추이의 마지막 두 지점 기준입니다.',week:'7일 변동은 poe.ninja 제공값입니다.',change:'같은 시간대에 수집한 전날 자료가 있어야 표시됩니다.'}[val('period')])+' 가격은 베이스·타락별 집계이며 거래소 최저가와 다를 수 있습니다.'
+ const board=(label,arr)=>'<section><h3>'+label+'</h3>'+(arr.slice(0,moves?limit:10).map(x=>row(x,true)).join('')||'<p>비교 자료 없음</p>')+'</section>'
+ const movers=rows.filter(x=>!x.old&&(x.volume>=10||x.listings>=10))
+ $('boards').className=moves?'two':''
+ $('boards').innerHTML=compare?farm(rows):home||moves?(home?board('최고가 TOP 10',rows.filter(x=>x.price).sort(desc)):'')+board('▲ 급등'+(home?' TOP 10':''),movers.filter(x=>change(x)>0).sort((a,b)=>change(b)-change(a)))+board('▼ 급락'+(home?' TOP 10':''),movers.filter(x=>change(x)<0).sort((a,b)=>change(a)-change(b))):''
+ $('items').className='items '+(cards?'cards':'')
+ $('items').innerHTML=moves||compare?'':rows.slice(0,limit).map(x=>row(x)).join('')
+ if(!$('boards').innerHTML&&!$('items').innerHTML)$('items').innerHTML='<div class="empty">검색 조건에 맞는 항목이 없습니다.</div>'
+ $('moreWrap').hidden=compare||(moves?Math.max(...[1,-1].map(n=>movers.filter(x=>n*change(x)>0).length)):rows.length)<=limit
+}
+
+
+function detail(x){
+ const d=x.d,v=atlasDB.vaal[d.slot],mods=a=>(a||[]).map(m=>'<div class="mod">'+esc(m)+'</div>').join('')
+ const variants=list.filter(i=>i.en===x.en&&i.price!=null).sort(desc)
+ const link=d.db||x.db||'https://poe2db.tw/kr/'+encodeURIComponent(x.en.replaceAll("'","").replaceAll(' ','_'))
+ const league=market?.league||'Conquerors of Wraeclast'
+ const trade={query:{status:{option:'online'},...(x.category?.startsWith('Unique')?{name:x.en,...(x.base?{type:x.base}:{})}:{type:x.en}),...(x.corrupted!=null?{filters:{misc_filters:{filters:{corrupted:{option:String(x.corrupted)}}}}}:{})},sort:{price:'asc'}}
+ $('detailBody').innerHTML='<div class="detail-head">'+art(x)+'<div><h2>'+esc(title(x))+'</h2>'+esc(x.en)+'<small>'+esc(spec(x)||x.kind)+'</small><div class="price">'+money(x)+' '+delta(x)+'</div></div></div>'+
+ '<small>'+esc(x.time?dateStr(x.time)+' KST':'시세 미확인')+' · '+(x.listings!=null?'매물 '+x.listings+'건':x.volume!=null?'거래 규모 '+fmt(x.volume):'거래 규모 미확인')+(x.thin?' · 표본 적음, 가격 왜곡 주의':'')+(failed||x.old?' · 마지막 정상 자료':'')+'</small>'+
+ '<section class="detail-section"><h3>획득처 · 활용</h3>'+esc(x.sourceText)+'<p>'+esc(x.summary||'')+'</p>'+bosses(x).map(z=>'<p>'+esc(z.name+' · '+z.where+' · '+z.entry)+'</p>').join('')+
+ (x.steps?(x.en==="Runeseeker's Call"?'<div class="detail-head">'+art({image:'https://cdn.poe2db.tw/image/Art/2DItems/QuestItems/GrandManaRuneEmpty.webp'})+'고갈된 마나 룬 → 룬 탐구자의 소명</div>':'')+'<ol>'+x.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>':'')+(x.source?sourceLinks(x.source,'획득 참고'):'')+'</section>'+
+ '<section class="detail-section"><h3>기본 옵션 · '+esc(d.base||x.base||x.kind)+'</h3>'+(mods(d.mods)||(!x.mods?.length?'옵션 미확인':''))+
+ (x.mods?.length?'<h3>선택한 거래 베이스의 옵션 · poe.ninja</h3>'+mods(x.mods):'')+sourceLinks(link,'POE2DB 원문')+'</section>'+
+ '<section class="detail-section"><h3>바알 오브 · 타락 인챈트</h3>'+(v?'<p>'+esc(d.slot)+' 유형 후보 '+v.mods.length+'종 · Lv.는 요구 아이템 레벨입니다. 개별 고유 아이템의 예외와 적용 가능 여부는 별도 확인하세요.</p>'+mods(v.mods)+sourceLinks(v.url,'동일 부위 기준표'):'해당 유형의 타락 인챈트 자료 미확인')+'</section>'+
+ '<section class="detail-section"><h3>베이스·변형별 시세</h3>'+variants.map(r=>'<button class="variant" data-i="'+r.id+'">'+esc(spec(r)||r.en)+' <b>'+fmt(r.price)+'</b></button>').join('')+
+ '<p>개별 수치와 타락 인챈트별 프리미엄은 집계되지 않습니다. 거래소에서 동일 옵션 매물을 비교하세요.</p><div class="links">'+sourceLinks('https://poe.ninja/poe2/economy/'+(market?.url||'conquerorsofwraeclast'),'poe.ninja')+sourceLinks('https://www.pathofexile.com/trade2/search/poe2/'+encodeURIComponent(league)+'?q='+encodeURIComponent(JSON.stringify(trade)),'공식 거래소 검색')+'</div></section>'
+ if(!$('detail').open)$('detail').showModal()
+ $('detail').scrollTop=0
+}
+function reset(){
+ for(const id of fields)if($(id).tagName==='SELECT')$(id).selectedIndex=0;else $(id).value=''
+ limit=60
+}
+$('bossFilter').insertAdjacentHTML('beforeend',C.bosses.map(z=>'<option value="'+z.id+'">'+esc(z.name)+'</option>').join(''))
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button')
+ if(e.target===$('detail')||t?.id==='close')return $('detail').close()
+ if(!t)return
+ if(t.dataset.i!=null)return detail(list[+t.dataset.i])
+ if(t.dataset.mode||t.dataset.b){
+ mode=t.dataset.mode||'boss'
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode))
+ reset()
+ if(t.dataset.b){$('bossFilter').value=t.dataset.b;$('sectionTitle').scrollIntoView()}
+ }else if(t.id==='more')limit+=60
+ else if(t.id==='view'){cards=!cards;t.textContent=cards?'목록 보기':'카드 보기';if(['moves','farm'].includes(mode))return document.querySelector('[data-mode=all]').click()}
+ else if(t.id==='clear')reset()
+ else if(t.id==='refresh')return refresh()
+ else return
+ render()
+})
+document.addEventListener('error',e=>{if(e.target.tagName==='IMG'){
+ const el=e.target,i=el.closest('[data-i]')?.dataset.i
+ if(i&&list[i]?.icon&&!el.dataset.tried){el.dataset.tried=1;el.src=list[i].icon}
+ else el.replaceWith('—')
+}},true)
+fields.forEach(id=>$(id).addEventListener('input',()=>{limit=60;render()}))
+async function refresh(){
+ if(busy)return
+ busy=$('refresh').disabled=true
+ $('status').textContent='시세 조회 중…'
+ try{
+ const urls=['./poe2/market.json']
+ if(location.hostname==='dhfl0303-hub.github.io')urls.push('https://raw.githubusercontent.com/dhfl0303-hub/Material-3/main/poe2/market.json')
+ const fetched=await Promise.all(urls.map(async url=>{
+ try{
+ const r=await fetch(url,{cache:'no-cache',signal:AbortSignal.timeout(13000)})
+ if(!r.ok)return
+ const m=await r.json()
+ if(m.schema===3&&m.league&&!/Standard|Hardcore|^HC |Early Access/i.test(m.league)&&m.buckets.Currency.core.primary==='divine'&&Object.values(m.buckets).every(b=>Array.isArray(b.items)&&b.items.length))return m
+ }catch{}
+ }))
+ let best=fetched.filter(Boolean).sort((a,b)=>b.checkedAt.localeCompare(a.checkedAt))[0]
+ failed=!best||!!(market&&best.checkedAt<market.checkedAt)
+ if(!best&&!market)try{best=JSON.parse(localStorage.getItem('atlas-v3'))}catch{}
+ if(best&&(!market||best.checkedAt>=market.checkedAt)){
+ market=best
+ try{localStorage.setItem('atlas-v3',JSON.stringify(best))}catch{}
+ }
+ if(market){
+ const c=market.buckets.Currency.core
+ divine=c.items.find(i=>i.id==='divine')?.image||''
+ const count=Object.keys(market.buckets).length
+ failed=failed||Date.now()-Date.parse(market.checkedAt)>10800000
+ const partial=Object.keys(market.failures).length
+ $('updated').textContent=dateStr(market.checkedAt)
+ $('status').classList.toggle('ok',!failed&&!partial)
+ $('status').textContent=market.league+' · API '+count+'/24 · '+(failed?'갱신 실패 또는 지연 · 마지막 정상 자료':partial?'이전 자료 또는 누락 '+partial+'개 분류':'수집 정상')+' · 1 div = '+c.rates.exalted+' ex · 5분마다 확인'
+ document.querySelector('.season').textContent=market.league+(market.url==='conquerorsofwraeclast'?' · 1.0':'')
+ }else $('status').textContent='API 자료를 불러오지 못했습니다 · 시세 미확인'
+ combine();render()
+ }finally{busy=$('refresh').disabled=false}
+}
+refresh()
+setInterval(refresh,300000)
+
