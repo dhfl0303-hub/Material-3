@@ -49,6 +49,7 @@ function combine(){
   add({name:d.en},cat)
  }
  for(const [k,d] of Object.entries(season10.added))if(!seen.has(k))add({name:d.en})
+ indexForms()
  filters('kindFilter','모든 종류',list.map(x=>x.kind))
  filters('slot','장비 부위',list.map(x=>x.slot))
  filters('content','콘텐츠',C.bosses.map(z=>z.where))
@@ -79,8 +80,54 @@ function graph(x){
 }
 function art(x){return '<span class="art">'+(x.image?'<img loading="lazy" referrerpolicy="no-referrer" src="'+esc(x.image)+'" alt="">':'—')+'</span>'}
 function spec(x){return [x.base?baseKo(x):'',({Normal:'일반',Magic:'마법',Rare:'희귀'})[x.variant]||x.variant,x.corrupted?'타락':x.corrupted===false?'비타락':''].filter(Boolean).join(' · ')}
+const forms=new Map()
+const family=x=>JSON.stringify([x.category,x.en])
+function formName(x){
+ const type=({Normal:'일반',Magic:'마법',Rare:'희귀'})[x.variant]||x.variant
+ const base=x.category==='UniqueJewels'?baseKo(x):x.base?.startsWith('Runemastered ')?'룬숙련':x.base?.startsWith('Runeforged ')?'룬벼림':type?'':'일반'
+ return [base,type,x.corrupted?'타락':''].filter(Boolean).join(' · ')
+}
+function indexForms(){
+ forms.clear()
+ for(const x of list){
+  const k=family(x)
+  if(!forms.has(k))forms.set(k,[])
+  forms.get(k).push(x)
+ }
+ const rank=x=>x.corrupted?4:x.base?.startsWith('Runemastered ')?2:x.base?.startsWith('Runeforged ')?1:0
+ for(const group of forms.values())group.sort((a,b)=>rank(a)-rank(b)||desc(a,b))
+}
+function distinct(rows){
+ const seen=new Set()
+ return rows.filter(x=>{const k=family(x);if(seen.has(k))return false;seen.add(k);return true})
+}
+function quotePrice(x){
+ const rate=market?.buckets.Currency.core.rates.exalted
+ if(x.price==null||x.price>=1||!rate)return fmt(x.price)
+ return '≈ '+(x.price*rate).toLocaleString('ko-KR',{maximumSignificantDigits:3})+' 엑잘'
+}
+function priceLines(x,compact){
+ const a=forms.get(family(x))
+ if(a.length===1)return '<b>'+money(x)+'</b>'+delta(x)+(x.thin?'<small class="warn">표본 주의</small>':'')
+ return a.map(y=>'<span class="formLine'+(y===x?' primary':'')+'"><span>'+esc(formName(y))+(y.thin?' ⚠':'')+'</span><b>'+esc(quotePrice(y))+'</b>'+(compact&&y!==x?'':delta(y))+'</span>').join('')
+}
+function compareForms(x,variants){
+ if(variants.length<2)return ''
+ const common=new Set((variants[0].mods||[]).filter(m=>variants.every(v=>v.mods?.includes(m))))
+ return '<section class="compareForms"><h3>형태별 시세와 옵션 차이</h3><small>형태를 선택하면 아래 상세 정보와 거래소 검색이 바뀝니다. 수치는 매물의 집계 범위입니다.</small><div class="formGrid">'+variants.map(y=>{
+ const req=[],diff=[]
+ for(const s of y.mods||[]){
+  const tr=esc(translateMod(s)||s)
+  if(/^(Level|Str|Int|Dex):/.test(s))req.push(tr)
+  else if(!common.has(s))diff.push(tr)
+ }
+ return '<section><button data-i="'+y.id+'" aria-pressed="'+(x===y)+'">'+esc(formName(y))+'<b>'+esc(quotePrice(y))+'</b></button><small>'+esc(spec(y))+'</small><small>'+fmt(y.price)+(y.listings!=null?' · 매물 '+y.listings+'건':'')+(y.thin?' · 표본 주의':'')+'</small>'+(req.length?'<p>'+req.join(' · ')+'</p>':'')+(diff.length?diff.map(t=>'<div class="mod">'+t+'</div>').join(''):'<small>'+(y.mods?.length?'추가 차이 없음':'옵션 미확인')+'</small>')+'</section>'
+ }).join('')+'</div></section>'
+}
+
 function row(x,compact=false){
- return '<button class="item" data-i="'+x.id+'">'+art(x)+'<span class="item-main"><span class="item-title">'+esc(title(x))+'</span><small>'+esc(compact?[x.kind,spec(x)].filter(Boolean).join(' · '):[x.kind,x.ko!==x.en?x.en:'',spec(x)].filter(Boolean).join(' · '))+'</small>'+(compact?'':'<small>'+esc(mode==='season'&&x.sourceText==='획득처 미확인'?(x.d.mods?.at(-1)||x.sourceText).slice(0,85):x.sourceText)+'</small>')+patchHint(x)+'</span>'+(compact?'':graph(x))+'<span class="quote"><b>'+money(x)+'</b>'+delta(x)+(x.thin?'<small class="warn">표본 주의</small>':'')+(x.old?'<small>이전 집계</small>':'')+'</span></button>'
+ const label=forms.get(family(x)).length>1?(x.category==="UniqueJewels"?"":x.d.base||""):spec(x)
+ return '<button class="item" data-i="'+x.id+'">'+art(x)+'<span class="item-main"><span class="item-title">'+esc(title(x))+'</span><small>'+esc(compact?[x.kind,label].filter(Boolean).join(' · '):[x.kind,x.ko!==x.en?x.en:'',label].filter(Boolean).join(' · '))+'</small>'+(compact?'':'<small>'+esc(mode==='season'&&x.sourceText==='획득처 미확인'?(x.d.mods?.at(-1)||x.sourceText).slice(0,85):x.sourceText)+'</small>')+patchHint(x)+'</span>'+(compact?'':graph(x))+'<span class="quote">'+priceLines(x,compact)+(x.old?'<small>이전 집계</small>':'')+'</span></button>'
 }
 const costs={divinity:['Origin Core'],bodach:['Head of the King'],ash:['Ancient Crisis Fragment','Faded Crisis Fragment','Weathered Crisis Fragment'],king:['An Audience with the King'],sim:['Simulacrum'],aberration:['The Triskelion Reforged'],kulemak:["Kulemak's Invitation"],sevira:['First','Second','Third'].map(s=>"Sevira's "+s+" Signet"),raven:["Raven's Reflection"],xesht:['Breachstone']}
 function farm(rows){
@@ -129,19 +176,22 @@ function render(){
  const q=norm(val('query')),lo=+val('min'),hi=val('max'),[from,to]=val('range').split('~').map(Number),sort=val('sort')
  let rows=list.filter(x=>eligible(x)&&(!q||x.search.includes(q))&&(!val('bossFilter')||x.bosses.includes(val('bossFilter')))&&(!val('kindFilter')||x.kind===val('kindFilter'))&&(!val('slot')||x.slot===val('slot'))&&(!val('content')||x.where.includes(val('content')))&&(!lo||x.price>=lo)&&(!hi||x.price!=null&&x.price<=+hi)&&(!from||x.price>=from&&(!to||x.price<to))&&(!val('trade')||(val('trade')==='yes')===(x.price!=null)))
  rows.sort((a,b)=>sort==='name'?title(a).localeCompare(title(b),'ko'):sort==='asc'?(a.price??Infinity)-(b.price??Infinity):sort==='rise'?(change(b)??-Infinity)-(change(a)??-Infinity):sort==='fall'?(change(a)??Infinity)-(change(b)??Infinity):desc(a,b))
+ const matched=rows
+ rows=distinct(rows)
  const parts=partsPanel(rows),grouped=parts&&!part
  if(parts)rows=parts.selected
  $('sectionTitle').textContent=document.querySelector('nav .active').textContent
- $('resultCount').textContent=rows.length.toLocaleString()+'건 · 변형별'
+ $('resultCount').textContent=rows.length.toLocaleString()+'종 · 이름별'
  const z=bossMap.get(val('bossFilter'))
  $('bossInfo').innerHTML=z?'<div class="bossinfo">'+esc(z.name+' · '+z.where+' · '+z.entry)+' '+sourceLinks(z.source,'출처')+'</div>':''
  const moves=mode==='moves',home=mode==='home',compare=mode==='farm'
  $('notice').textContent=compare?'입장 재료 각 1개 기준 · 추가 난이도 비용 제외 · 상위 보상 3종 표시 · 확률 미확인으로 기대 순이익 미산출':(moves||home?'등락 순위는 거래 규모 10 div 이상 또는 매물 10건 이상만 포함합니다. ':'')+({day:'어제 대비는 poe.ninja 추이의 마지막 두 지점 기준입니다.',week:'7일 변동은 poe.ninja 제공값입니다.',change:'같은 시간대에 수집한 전날 자료가 있어야 표시됩니다.'}[val('period')])+' 가격은 베이스·타락별 집계이며 거래소 최저가와 다를 수 있습니다.'
  const board=(label,arr)=>'<section><h3>'+label+'</h3>'+(arr.slice(0,moves?limit:10).map(x=>row(x,true)).join('')||'<p>비교 자료 없음</p>')+'</section>'
- const movers=rows.filter(x=>!x.old&&(x.volume>=10||x.listings>=10))
+ const movers=distinct(matched.filter(x=>!x.old&&(x.volume>=10||x.listings>=10)).sort((a,b)=>Math.abs(change(b)??0)-Math.abs(change(a)??0)))
  $('boards').className=moves?'two':''
- $('boards').innerHTML=compare?farm(rows):home||moves?(home?board('최고가 TOP 10',rows.filter(x=>x.price).sort(desc)):'')+board('▲ 급등'+(home?' TOP 10':''),movers.filter(x=>change(x)>0).sort((a,b)=>change(b)-change(a)))+board('▼ 급락'+(home?' TOP 10':''),movers.filter(x=>change(x)<0).sort((a,b)=>change(a)-change(b))):''
- if(grouped)$('notice').textContent='부위별로 최대 6건씩 표시합니다. 분류를 선택하면 해당 항목을 모두 볼 수 있습니다. 수량은 변형별 집계입니다.'
+ $('boards').innerHTML=compare?farm(rows):home||moves?(home?board('최고가 TOP 10',distinct(matched.filter(x=>x.price).sort(desc))):'')+board('▲ 급등'+(home?' TOP 10':''),movers.filter(x=>change(x)>0).sort((a,b)=>change(b)-change(a)))+board('▼ 급락'+(home?' TOP 10':''),movers.filter(x=>change(x)<0).sort((a,b)=>change(a)-change(b))):''
+ if(grouped)$('notice').textContent='부위별로 최대 6건씩 표시합니다. 분류를 선택하면 해당 항목을 모두 볼 수 있습니다. 수량은 이름별 집계입니다.'
+ $('notice').textContent+=' 같은 이름은 한 번만 표시합니다. 필터에 맞는 형태 중 정렬 기준이 되는 가격을 금색으로 표시하며, 다른 형태의 시세도 함께 보여줍니다.'
  $('items').className=grouped?'partList':'items '+(cards?'cards':'')
  $('items').innerHTML=grouped?groupedItems(parts.groups):moves||compare?'':rows.slice(0,limit).map(x=>row(x)).join('')
  if(!$('boards').innerHTML&&!$('items').innerHTML)$('items').innerHTML='<div class="empty">검색 조건에 맞는 항목이 없습니다.</div>'
@@ -156,18 +206,18 @@ function detail(x){
  const guide=effectGuide(x,local,translated,mods)
  const raw=[x.base,...(x.mods||[])].filter(Boolean)
  const meta=(d.mods||[]).filter(m=>!localMod(m))
- const variants=list.filter(i=>i.en===x.en&&i.price!=null).sort(desc)
+ const variants=forms.get(family(x))
  const link=d.db||x.db||'https://poe2db.tw/kr/'+encodeURIComponent(x.en.replaceAll("'","").replaceAll(' ','_'))
  const league=market?.league||'Conquerors of Wraeclast'
  const trade={query:{status:{option:'online'},...(x.category?.startsWith('Unique')?{name:x.en,...(x.base?{type:x.base}:{})}:{type:x.en}),...(x.corrupted!=null?{filters:{misc_filters:{filters:{corrupted:{option:String(x.corrupted)}}}}}:{})},sort:{price:'asc'}}
  $('detailBody').innerHTML='<div class="detail-head">'+art(x)+'<div><h2>'+esc(title(x))+'</h2>'+esc(x.en)+'<small>'+esc(spec(x)||x.kind)+'</small><div class="price">'+money(x)+' '+delta(x)+'</div></div></div>'+
  '<small>'+esc(x.time?dateStr(x.time)+' KST':'시세 미확인')+' · '+(x.listings!=null?'매물 '+x.listings+'건':x.volume!=null?'거래 규모 '+fmt(x.volume):'거래 규모 미확인')+(x.thin?' · 표본 적음, 가격 왜곡 주의':'')+(failed||x.old?' · 마지막 정상 자료':'')+'</small>'+
- seasonSource(x)+patchComparison(x)+'<section class="detail-section"><h3>획득처 · 활용</h3>'+esc(x.sourceText)+'<p>'+esc(x.summary||'')+'</p>'+bosses(x).map(z=>'<p>'+esc(z.name+' · '+z.where+' · '+z.entry)+'</p>').join('')+
+ seasonSource(x)+patchComparison(x)+compareForms(x,variants)+'<section class="detail-section"><h3>획득처 · 활용</h3>'+esc(x.sourceText)+'<p>'+esc(x.summary||'')+'</p>'+bosses(x).map(z=>'<p>'+esc(z.name+' · '+z.where+' · '+z.entry)+'</p>').join('')+
  (x.steps?(x.en==="Runeseeker's Call"?'<div class="detail-head">'+art({image:'https://cdn.poe2db.tw/image/Art/2DItems/QuestItems/GrandManaRuneEmpty.webp'})+'고갈된 마나 룬 → 룬 탐구자의 소명</div>':'')+'<ol>'+x.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>':'')+(x.source?sourceLinks(x.source,'획득 참고'):'')+'</section>'+
  '<section class="detail-section"><h3>기본 옵션 · '+esc(d.base||baseKo(x)||x.kind)+'</h3>'+(guide?.basic||mods(local)||(!x.mods?.length?'옵션 미확인':''))+
  (x.mods?.length?'<h3>선택한 장비의 거래 집계 옵션</h3><p class="muted">여러 매물에서 관측한 범위입니다. 무작위 옵션이 모두 한 아이템에 붙는다는 뜻은 아닙니다. 일부 명칭은 자체 번역입니다.</p>'+(guide?.trade||mods(translated)):'')+(raw.length?'<details><summary>영어 원문 보기</summary>'+mods(raw)+'</details>':'')+(meta.length?'<details><summary>게임 내부 속성 원문</summary>'+mods(meta)+'</details>':'')+sourceLinks(link,'POE2DB 원문')+'</section>'+
  '<section class="detail-section"><h3>바알 오브 · 타락 인챈트</h3>'+(v?'<p>'+esc(d.slot)+' 유형 후보 '+v.mods.length+'종 · Lv.는 요구 아이템 레벨입니다. 개별 고유 아이템의 예외와 적용 가능 여부는 별도 확인하세요.</p>'+mods(v.mods.map(cleanKo))+sourceLinks(v.url,'동일 부위 기준표'):'해당 유형의 타락 인챈트 자료 미확인')+'</section>'+
- '<section class="detail-section"><h3>베이스·변형별 시세</h3>'+variants.map(r=>'<button class="variant" data-i="'+r.id+'">'+esc(spec(r)||r.en)+' <b>'+fmt(r.price)+'</b></button>').join('')+
+ '<section class="detail-section"><h3>거래소 확인</h3>'+
  '<p>개별 수치와 타락 인챈트별 프리미엄은 집계되지 않습니다. 거래소에서 동일 옵션 매물을 비교하세요.</p><div class="links">'+sourceLinks('https://poe.ninja/poe2/economy/'+(market?.url||'conquerorsofwraeclast'),'poe.ninja')+sourceLinks('https://www.pathofexile.com/trade2/search/poe2/'+encodeURIComponent(league)+'?q='+encodeURIComponent(JSON.stringify(trade)),'공식 거래소 검색')+'</div></section>'
  if(!$('detail').open)$('detail').showModal()
  $('detail').scrollTop=0
@@ -254,3 +304,4 @@ refresh()
 setInterval(refresh,300000)
 
 if(location.hash==='#season-1-0')document.querySelector('[data-mode=season]').click()
+

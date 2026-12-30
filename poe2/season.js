@@ -4114,7 +4114,7 @@ function seasonPanel(){
  panel.innerHTML='<small>시즌 1.0 · CONQUERORS OF WRAECLAST</small><h3>레이클라스트의 정복자들</h3><div>'+seasonGroups.map((g,i)=>{
  const count=[...byName.values()].filter(v=>i?v.group===g||v.updates?.some(u=>u.group===g):v.group.startsWith('신규')).length
  return '<button type="button" data-group="'+i+'" aria-pressed="'+(seasonGroup===g)+'">'+g+' <b>'+count+'</b></button>'
- }).join('')+'</div><small>분류별 숫자는 이름 기준입니다. 아래 시세는 현재 리그의 베이스·변형별 집계입니다. 시즌 한정 여부와는 무관합니다.</small>'
+ }).join('')+'</div><small>분류별 숫자는 이름 기준입니다. 현재 리그의 형태별 시세를 한 항목에 모았습니다. 시즌 한정 여부와는 무관합니다.</small>'
 }
 function seasonSource(x){
  if(!x.season)return ''

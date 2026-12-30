@@ -59,3 +59,17 @@ small{display:block;color:#a7a8ae;font-size:11px;line-height:1.55;overflow-wrap:
 #parts .subs [aria-pressed=true]{background:#493a27;color:#f8ddac}
 @media(max-width:620px){.pair{grid-template-columns:1fr}}
 
+
+.formLine{display:flex;align-items:baseline;justify-content:flex-end;gap:7px;color:#aeaead;font-size:11px;margin:4px 0}
+.quote .formLine b,#boards .quote .formLine b{color:#dfdfde;font-size:13px}
+.quote .formLine.primary b,#boards .quote .formLine.primary b{color:#ffcc7d}
+.formLine strong,.formLine small{min-width:49px}
+#boards .formLine{flex-wrap:wrap;max-width:122px;gap:3px}
+.formGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(168px,100%),1fr));gap:8px;margin:12px 0}
+.formGrid section{min-width:0;background:#111418;padding:10px;border-radius:6px;overflow-wrap:anywhere}
+.formGrid button{width:100%;margin-bottom:7px;padding:9px}.formGrid b{display:block;margin-top:4px;color:#efc382}
+.formGrid button[aria-pressed=true]{background:#382d20;border-color:#d0a464}
+.formGrid p,.formGrid .mod{font-size:12px;line-height:1.6}
+.cards .formLine{justify-content:flex-start;flex-wrap:wrap}
+@media(max-width:620px){.quote:has(.formLine){max-width:120px}.formLine{flex-wrap:wrap;gap:3px}.formLine strong,.formLine small{width:100%}.cards .quote:has(.formLine){grid-column:1/-1;max-width:100%}}
+
