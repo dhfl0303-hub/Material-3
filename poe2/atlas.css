@@ -21,3 +21,14 @@ small{display:block;color:#a7a8ae;font-size:11px;line-height:1.55;overflow-wrap:
 
 
 #detail summary{cursor:pointer;color:var(--gold);padding:12px 0}#detail h3{margin-top:18px}
+
+#detail .tier summary{font-size:13px;border-bottom:1px solid #353437}
+.effect{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;color:#c9d5fb;background:none;border:0;border-bottom:1px solid #323338;padding:10px 4px;border-radius:0}
+.effect small,.effectText em{color:#edc888;font-style:normal;flex-shrink:0}
+.effect:hover,.effect[aria-expanded=true]{background:#332a20;color:#ffda9d}
+.effectText{background:#131417;border:1px solid #977347;color:#dce2f5;padding:14px;line-height:1.5;font-size:13px}
+.effectText b{color:#f0cb93;font-size:15px}.effectText small{margin:4px 0 8px;color:#c2ab87}
+.effectText span{display:flex;gap:10px;padding:5px 0;border-top:1px solid #302e2c}
+.effectTip{position:fixed;z-index:20;pointer-events:none;width:min(365px,94vw);max-height:96vh;overflow:hidden;border-radius:5px;box-shadow:0 12px 40px #000c}
+@media(hover:none){.effectTip{display:none}}
+
