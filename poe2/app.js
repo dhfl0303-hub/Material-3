@@ -39,7 +39,7 @@ function combine(){
    time:b?.checkedAt,old:!!market?.failures[category],thin:row.volume<10||row.listings<10}
   x.where=bosses(x).map(z=>z.where)
   x.sourceText=d.drop||bosses(x).map(z=>z.name).join(' · ')||known.condition||'획득처 미확인'
-  x.search=norm([x.ko,en,x.base,d.base,x.slot,x.kind,x.sourceText,x.summary,x.condition,...x.where,...bosses(x).flatMap(z=>[z.name,z.en]),...d.mods||[],...row.mods||[],...atlasDB.vaal[d.slot]?.mods||[]].join(' '))
+  x.search=norm([x.ko,en,x.base,d.base,x.slot,x.kind,x.sourceText,x.summary,x.condition,...x.where,...bosses(x).flatMap(z=>[z.name,z.en]),...d.mods||[],...row.mods||[],...(row.mods||[]).map(translateMod),baseKo(x),...atlasDB.vaal[d.slot]?.mods||[]].join(' '))
   list.push(x)
  }
  for(const [cat,b] of Object.entries(market?.buckets||{}))for(const row of b.items)add(row,cat,b)
@@ -76,7 +76,7 @@ function graph(x){
  return '<svg viewBox="0 0 82 28" width="82" height="28" aria-label="7일 추이"><polyline fill="none" stroke="'+(x.week<0?'#ed8683':'#77d5a9')+'" stroke-width="1.8" points="'+a.map((y,i)=>(2+i*78/(a.length-1))+','+(25-22*(y-lo)/span)).join(' ')+'"/></svg>'
 }
 function art(x){return '<span class="art">'+(x.image?'<img loading="lazy" referrerpolicy="no-referrer" src="'+esc(x.image)+'" alt="">':'—')+'</span>'}
-function spec(x){return [x.base,x.variant,x.corrupted?'타락':x.corrupted===false?'비타락':''].filter(Boolean).join(' · ')}
+function spec(x){return [x.base?baseKo(x):'',({Normal:'일반',Magic:'마법',Rare:'희귀'})[x.variant]||x.variant,x.corrupted?'타락':x.corrupted===false?'비타락':''].filter(Boolean).join(' · ')}
 function row(x,compact=false){
  return '<button class="item" data-i="'+x.id+'">'+art(x)+'<span class="item-main"><span class="item-title">'+esc(title(x))+'</span><small>'+esc(compact?[x.kind,spec(x)].filter(Boolean).join(' · '):[x.kind,x.ko!==x.en?x.en:'',spec(x)].filter(Boolean).join(' · '))+'</small>'+(compact?'':'<small>'+esc(x.sourceText)+'</small>')+'</span>'+(compact?'':graph(x))+'<span class="quote"><b>'+money(x)+'</b>'+delta(x)+(x.thin?'<small class="warn">표본 주의</small>':'')+(x.old?'<small>이전 집계</small>':'')+'</span></button>'
 }
@@ -113,6 +113,10 @@ function render(){
 
 function detail(x){
  const d=x.d,v=atlasDB.vaal[d.slot],mods=a=>(a||[]).map(m=>'<div class="mod">'+esc(m)+'</div>').join('')
+ const local=(d.mods||[]).map(localMod).filter(Boolean)
+ const translated=(x.mods||[]).map(m=>translateMod(m)||'새 옵션 · 아래 원문에서 확인')
+ const raw=[x.base,...(x.mods||[])].filter(Boolean)
+ const meta=(d.mods||[]).filter(m=>!localMod(m))
  const variants=list.filter(i=>i.en===x.en&&i.price!=null).sort(desc)
  const link=d.db||x.db||'https://poe2db.tw/kr/'+encodeURIComponent(x.en.replaceAll("'","").replaceAll(' ','_'))
  const league=market?.league||'Conquerors of Wraeclast'
@@ -121,9 +125,9 @@ function detail(x){
  '<small>'+esc(x.time?dateStr(x.time)+' KST':'시세 미확인')+' · '+(x.listings!=null?'매물 '+x.listings+'건':x.volume!=null?'거래 규모 '+fmt(x.volume):'거래 규모 미확인')+(x.thin?' · 표본 적음, 가격 왜곡 주의':'')+(failed||x.old?' · 마지막 정상 자료':'')+'</small>'+
  '<section class="detail-section"><h3>획득처 · 활용</h3>'+esc(x.sourceText)+'<p>'+esc(x.summary||'')+'</p>'+bosses(x).map(z=>'<p>'+esc(z.name+' · '+z.where+' · '+z.entry)+'</p>').join('')+
  (x.steps?(x.en==="Runeseeker's Call"?'<div class="detail-head">'+art({image:'https://cdn.poe2db.tw/image/Art/2DItems/QuestItems/GrandManaRuneEmpty.webp'})+'고갈된 마나 룬 → 룬 탐구자의 소명</div>':'')+'<ol>'+x.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>':'')+(x.source?sourceLinks(x.source,'획득 참고'):'')+'</section>'+
- '<section class="detail-section"><h3>기본 옵션 · '+esc(d.base||x.base||x.kind)+'</h3>'+(mods(d.mods)||(!x.mods?.length?'옵션 미확인':''))+
- (x.mods?.length?'<h3>선택한 거래 베이스의 옵션 · poe.ninja</h3>'+mods(x.mods):'')+sourceLinks(link,'POE2DB 원문')+'</section>'+
- '<section class="detail-section"><h3>바알 오브 · 타락 인챈트</h3>'+(v?'<p>'+esc(d.slot)+' 유형 후보 '+v.mods.length+'종 · Lv.는 요구 아이템 레벨입니다. 개별 고유 아이템의 예외와 적용 가능 여부는 별도 확인하세요.</p>'+mods(v.mods)+sourceLinks(v.url,'동일 부위 기준표'):'해당 유형의 타락 인챈트 자료 미확인')+'</section>'+
+ '<section class="detail-section"><h3>기본 옵션 · '+esc(d.base||baseKo(x)||x.kind)+'</h3>'+(mods(local)||(!x.mods?.length?'옵션 미확인':''))+
+ (x.mods?.length?'<h3>선택한 장비의 거래 집계 옵션</h3><p class="muted">여러 매물에서 관측한 범위입니다. 무작위 옵션이 모두 한 아이템에 붙는다는 뜻은 아닙니다. 일부 명칭은 자체 번역입니다.</p>'+mods(translated):'')+(raw.length?'<details><summary>영어 원문 보기</summary>'+mods(raw)+'</details>':'')+(meta.length?'<details><summary>게임 내부 속성 원문</summary>'+mods(meta)+'</details>':'')+sourceLinks(link,'POE2DB 원문')+'</section>'+
+ '<section class="detail-section"><h3>바알 오브 · 타락 인챈트</h3>'+(v?'<p>'+esc(d.slot)+' 유형 후보 '+v.mods.length+'종 · Lv.는 요구 아이템 레벨입니다. 개별 고유 아이템의 예외와 적용 가능 여부는 별도 확인하세요.</p>'+mods(v.mods.map(cleanKo))+sourceLinks(v.url,'동일 부위 기준표'):'해당 유형의 타락 인챈트 자료 미확인')+'</section>'+
  '<section class="detail-section"><h3>베이스·변형별 시세</h3>'+variants.map(r=>'<button class="variant" data-i="'+r.id+'">'+esc(spec(r)||r.en)+' <b>'+fmt(r.price)+'</b></button>').join('')+
  '<p>개별 수치와 타락 인챈트별 프리미엄은 집계되지 않습니다. 거래소에서 동일 옵션 매물을 비교하세요.</p><div class="links">'+sourceLinks('https://poe.ninja/poe2/economy/'+(market?.url||'conquerorsofwraeclast'),'poe.ninja')+sourceLinks('https://www.pathofexile.com/trade2/search/poe2/'+encodeURIComponent(league)+'?q='+encodeURIComponent(JSON.stringify(trade)),'공식 거래소 검색')+'</div></section>'
  if(!$('detail').open)$('detail').showModal()
