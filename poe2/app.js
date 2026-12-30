@@ -31,10 +31,10 @@ function combine(){
  list=[]
  const seen=new Set()
  function add(row,category,b){
-  const en=row.name,k=code(en),known=byName.get(norm(en))||{},d=db[k]||db[code(en.split(' (Level ')[0])]||{}
+  const en=row.name,k=code(en),known=byName.get(norm(en))||{},season=season10.entries[k],d=(season10.added[k]?.mods.length?season10.added[k]:db[k])||season10.added[k]||db[code(en.split(' (Level ')[0])]||{}
   seen.add(k)
   const linked=C.bosses.filter(z=>d.drop&&z.name.split(/\s+|,|\//).some(n=>n.length>=2&&!['시간의','몰락의','기원','하나인','우리','군주','선택받은','여왕','연무','속의','재의','중재자','신성의','그릇'].includes(n)&&d.drop.includes(n))).map(z=>z.id)
-  const x={...known,...row,en,ko:d.ko||known.ko||en,category,kind:catNames[category]||known.kind,slot:d.slot||row.slot||'',d,
+  const x={...known,...row,en,ko:d.ko||known.ko||en,category,season,kind:catNames[category]||known.kind||season?.kind,slot:d.slot||row.slot||'',d,
    icon:row.image,image:d.image||row.image||known.image,bosses:[...new Set([...(known.bosses||[]),...linked])],id:list.length,
    time:b?.checkedAt,old:!!market?.failures[category],thin:row.volume<10||row.listings<10}
   x.where=bosses(x).map(z=>z.where)
@@ -48,6 +48,7 @@ function combine(){
   const cat=d.f==='lin'?'LineageSupportGems':d.slot==='주얼'?'UniqueJewels':/반지|목걸이|허리띠/.test(d.slot)?'UniqueAccessories':/장갑|장화|갑옷|투구|방패|버클러|타지|집중구|화살통/.test(d.slot)?'UniqueArmours':/플라스크/.test(d.slot)?'UniqueFlasks':d.slot==='호신부'?'UniqueCharms':d.slot==='유물'?'UniqueSanctumRelics':d.slot==='서판'?'UniqueTablets':'UniqueWeapons'
   add({name:d.en},cat)
  }
+ for(const [k,d] of Object.entries(season10.added))if(!seen.has(k))add({name:d.en})
  filters('kindFilter','모든 종류',list.map(x=>x.kind))
  filters('slot','장비 부위',list.map(x=>x.slot))
  filters('content','콘텐츠',C.bosses.map(z=>z.where))
@@ -57,6 +58,7 @@ function combine(){
 }
 function eligible(x){
  switch(mode){
+ case 'season':return seasonMatch(x)
  case 'boss':return x.bosses.length&&!x.quest
  case 'high':return x.price>=5
  case 'quest':return x.quest
@@ -78,7 +80,7 @@ function graph(x){
 function art(x){return '<span class="art">'+(x.image?'<img loading="lazy" referrerpolicy="no-referrer" src="'+esc(x.image)+'" alt="">':'—')+'</span>'}
 function spec(x){return [x.base?baseKo(x):'',({Normal:'일반',Magic:'마법',Rare:'희귀'})[x.variant]||x.variant,x.corrupted?'타락':x.corrupted===false?'비타락':''].filter(Boolean).join(' · ')}
 function row(x,compact=false){
- return '<button class="item" data-i="'+x.id+'">'+art(x)+'<span class="item-main"><span class="item-title">'+esc(title(x))+'</span><small>'+esc(compact?[x.kind,spec(x)].filter(Boolean).join(' · '):[x.kind,x.ko!==x.en?x.en:'',spec(x)].filter(Boolean).join(' · '))+'</small>'+(compact?'':'<small>'+esc(x.sourceText)+'</small>')+'</span>'+(compact?'':graph(x))+'<span class="quote"><b>'+money(x)+'</b>'+delta(x)+(x.thin?'<small class="warn">표본 주의</small>':'')+(x.old?'<small>이전 집계</small>':'')+'</span></button>'
+ return '<button class="item" data-i="'+x.id+'">'+art(x)+'<span class="item-main"><span class="item-title">'+esc(title(x))+'</span><small>'+esc(compact?[x.kind,spec(x)].filter(Boolean).join(' · '):[x.kind,x.ko!==x.en?x.en:'',spec(x)].filter(Boolean).join(' · '))+'</small>'+(compact?'':'<small>'+esc(mode==='season'&&x.sourceText==='획득처 미확인'?(x.d.mods?.at(-1)||x.sourceText).slice(0,85):x.sourceText)+'</small>')+'</span>'+(compact?'':graph(x))+'<span class="quote"><b>'+money(x)+'</b>'+delta(x)+(x.thin?'<small class="warn">표본 주의</small>':'')+(x.old?'<small>이전 집계</small>':'')+'</span></button>'
 }
 const costs={divinity:['Origin Core'],bodach:['Head of the King'],ash:['Ancient Crisis Fragment','Faded Crisis Fragment','Weathered Crisis Fragment'],king:['An Audience with the King'],sim:['Simulacrum'],aberration:['The Triskelion Reforged'],kulemak:["Kulemak's Invitation"],sevira:['First','Second','Third'].map(s=>"Sevira's "+s+" Signet"),raven:["Raven's Reflection"],xesht:['Breachstone']}
 function farm(rows){
@@ -91,6 +93,7 @@ function farm(rows){
 }
 const desc=(a,b)=>(b.price??-1)-(a.price??-1)
 function render(){
+ seasonPanel()
  const q=norm(val('query')),lo=+val('min'),hi=val('max'),[from,to]=val('range').split('~').map(Number),sort=val('sort')
  const rows=list.filter(x=>eligible(x)&&(!q||x.search.includes(q))&&(!val('bossFilter')||x.bosses.includes(val('bossFilter')))&&(!val('kindFilter')||x.kind===val('kindFilter'))&&(!val('slot')||x.slot===val('slot'))&&(!val('content')||x.where.includes(val('content')))&&(!lo||x.price>=lo)&&(!hi||x.price!=null&&x.price<=+hi)&&(!from||x.price>=from&&(!to||x.price<to))&&(!val('trade')||(val('trade')==='yes')===(x.price!=null)))
  rows.sort((a,b)=>sort==='name'?title(a).localeCompare(title(b),'ko'):sort==='asc'?(a.price??Infinity)-(b.price??Infinity):sort==='rise'?(change(b)??-Infinity)-(change(a)??-Infinity):sort==='fall'?(change(a)??Infinity)-(change(b)??Infinity):desc(a,b))
@@ -124,7 +127,7 @@ function detail(x){
  const trade={query:{status:{option:'online'},...(x.category?.startsWith('Unique')?{name:x.en,...(x.base?{type:x.base}:{})}:{type:x.en}),...(x.corrupted!=null?{filters:{misc_filters:{filters:{corrupted:{option:String(x.corrupted)}}}}}:{})},sort:{price:'asc'}}
  $('detailBody').innerHTML='<div class="detail-head">'+art(x)+'<div><h2>'+esc(title(x))+'</h2>'+esc(x.en)+'<small>'+esc(spec(x)||x.kind)+'</small><div class="price">'+money(x)+' '+delta(x)+'</div></div></div>'+
  '<small>'+esc(x.time?dateStr(x.time)+' KST':'시세 미확인')+' · '+(x.listings!=null?'매물 '+x.listings+'건':x.volume!=null?'거래 규모 '+fmt(x.volume):'거래 규모 미확인')+(x.thin?' · 표본 적음, 가격 왜곡 주의':'')+(failed||x.old?' · 마지막 정상 자료':'')+'</small>'+
- '<section class="detail-section"><h3>획득처 · 활용</h3>'+esc(x.sourceText)+'<p>'+esc(x.summary||'')+'</p>'+bosses(x).map(z=>'<p>'+esc(z.name+' · '+z.where+' · '+z.entry)+'</p>').join('')+
+ seasonSource(x)+'<section class="detail-section"><h3>획득처 · 활용</h3>'+esc(x.sourceText)+'<p>'+esc(x.summary||'')+'</p>'+bosses(x).map(z=>'<p>'+esc(z.name+' · '+z.where+' · '+z.entry)+'</p>').join('')+
  (x.steps?(x.en==="Runeseeker's Call"?'<div class="detail-head">'+art({image:'https://cdn.poe2db.tw/image/Art/2DItems/QuestItems/GrandManaRuneEmpty.webp'})+'고갈된 마나 룬 → 룬 탐구자의 소명</div>':'')+'<ol>'+x.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>':'')+(x.source?sourceLinks(x.source,'획득 참고'):'')+'</section>'+
  '<section class="detail-section"><h3>기본 옵션 · '+esc(d.base||baseKo(x)||x.kind)+'</h3>'+(guide?.basic||mods(local)||(!x.mods?.length?'옵션 미확인':''))+
  (x.mods?.length?'<h3>선택한 장비의 거래 집계 옵션</h3><p class="muted">여러 매물에서 관측한 범위입니다. 무작위 옵션이 모두 한 아이템에 붙는다는 뜻은 아닙니다. 일부 명칭은 자체 번역입니다.</p>'+(guide?.trade||mods(translated)):'')+(raw.length?'<details><summary>영어 원문 보기</summary>'+mods(raw)+'</details>':'')+(meta.length?'<details><summary>게임 내부 속성 원문</summary>'+mods(meta)+'</details>':'')+sourceLinks(link,'POE2DB 원문')+'</section>'+
@@ -136,6 +139,7 @@ function detail(x){
  attachGuide(guide)
 }
 function reset(){
+ seasonGroup=seasonGroups[0]
  for(const id of fields)if($(id).tagName==='SELECT')$(id).selectedIndex=0;else $(id).value=''
  limit=60
 }
@@ -144,6 +148,7 @@ document.addEventListener('click',e=>{
  const t=e.target.closest('button')
  if(e.target===$('detail')||t?.id==='close')return $('detail').close()
  if(!t)return
+ if(t.dataset.group!=null){seasonGroup=seasonGroups[Number(t.dataset.group)];$('kindFilter').value='';$('slot').value='';limit=60;render();return}
  if(t.dataset.i!=null)return detail(list[+t.dataset.i])
  if(t.dataset.mode||t.dataset.b){
  mode=t.dataset.mode||'boss'
@@ -202,3 +207,4 @@ async function refresh(){
 refresh()
 setInterval(refresh,300000)
 
+if(location.hash==='#season-1-0')document.querySelector('[data-mode=season]').click()

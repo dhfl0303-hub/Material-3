@@ -32,3 +32,11 @@ small{display:block;color:#a7a8ae;font-size:11px;line-height:1.55;overflow-wrap:
 .effectTip{position:fixed;z-index:20;pointer-events:none;width:min(365px,94vw);max-height:96vh;overflow:hidden;border-radius:5px;box-shadow:0 12px 40px #000c}
 @media(hover:none){.effectTip{display:none}}
 
+
+#seasonPanel,.seasonSource{background:linear-gradient(110deg,#2a221b,#191819);border:1px solid #594630;border-radius:8px;margin:12px 0 16px;padding:16px}
+#seasonPanel h3{font-size:23px;margin:5px 0 15px}#seasonPanel>div{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+#seasonPanel button{font-size:13px;padding:8px 10px}
+#seasonPanel b,.seasonSource{color:#eac893}
+#seasonPanel button[aria-pressed=true]{background:#483420;border-color:#b79059}
+.seasonSource .links{margin-top:7px;font-size:12px}
+
